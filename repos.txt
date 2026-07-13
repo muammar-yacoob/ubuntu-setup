@@ -1,0 +1,22 @@
+# Projects to clone back into ~/projects (one git URL per line).
+# Default = your 10 active WSL projects. Uncomment others as needed.
+# Tip: to clone EVERYTHING instead, run after gh auth login:
+#   gh repo list muammar-yacoob --limit 100 --json sshUrl -q '.[].sshUrl' > repos.txt
+
+git@github.com:muammar-yacoob/BotOrNot.git
+git@github.com:muammar-yacoob/Bottled.git
+git@github.com:muammar-yacoob/KLean.git
+git@github.com:muammar-yacoob/PitchPlease.git
+git@github.com:muammar-yacoob/quickpeek.git
+git@github.com:muammar-yacoob/Sellular.git
+git@github.com:muammar-yacoob/SparkStack.git
+git@github.com:muammar-yacoob/TextPert.git
+git@github.com:muammar-yacoob/VidLet.git
+git@github.com:muammar-yacoob/ViralCat.git
+
+# ── other repos on your GitHub (uncomment to include) ──
+# git@github.com:muammar-yacoob/spark-agents.git
+# git@github.com:muammar-yacoob/spark-ai.git
+# git@github.com:muammar-yacoob/spark-pay.git
+# git@github.com:muammar-yacoob/still-applying.git
+# git@github.com:muammar-yacoob/spark-apps-website.git
