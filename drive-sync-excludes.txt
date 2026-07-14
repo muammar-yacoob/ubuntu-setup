@@ -1,0 +1,25 @@
+# rclone filter — never let build/git junk hit Google Drive again.
+# Usage:  rclone bisync ~/DriveSync gdrive: --filter-from ~/ubuntu-setup/drive-sync-excludes.txt --verbose
+# (For Insync instead: add each of these patterns under Insync → Preferences → Ignore rules.)
+
+- .git/**
+- Library/**
+- Temp/**
+- Obj/**
+- obj/**
+- Logs/**
+- .vs/**
+- Build/**
+- Builds/**
+- Built/**
+- node_modules/**
+- bin/**
+- .next/**
+- dist/**
+- target/**
+- __pycache__/**
+- .gradle/**
+- *.unitypackage
+- *.apk
+- Thumbs.db
+- desktop.ini

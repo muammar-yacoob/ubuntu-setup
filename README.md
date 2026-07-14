@@ -42,6 +42,13 @@ Then reboot and:
 4. Open **Claude Desktop** and **Bitwarden** → sign in
 5. Log out/in once (fish + docker group activate)
 
+## Keep Drive clean (never re-bloat)
+The #1 rule that fixes it permanently:
+- **Keep code repos in `~/projects`, NOT inside any Drive-synced folder.** Then Drive never sees a single `.git`/`Library` file. Clone with the setup script; sync only *documents* to Drive.
+- If you do sync a folder that contains code, use the exclude filter so junk never uploads:
+  - **rclone:** `rclone bisync ~/DriveSync gdrive: --filter-from ~/ubuntu-setup/drive-sync-excludes.txt`
+  - **Insync:** copy the patterns from `drive-sync-excludes.txt` into Preferences → Ignore rules.
+
 ## Notes
 - Script is **idempotent** — safe to re-run; it skips what's already installed.
 - Insync is ~£30 one-off. For free, set `GDRIVE_TOOL="rclone"` (CLI, `rclone bisync`).
