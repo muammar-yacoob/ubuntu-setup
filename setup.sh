@@ -39,13 +39,26 @@ have fdfind && ! have fd && sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd
 log "Extra CLI tools (from your WSL)"
 sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl neofetch
 
+log "Radeon 780M video accel (hw encode/decode for ffmpeg) + Nerd Font"
+sudo apt-get install -y mesa-va-drivers mesa-vdpau-drivers vainfo || true
+# Nerd Font so the starship prompt renders glyphs instead of tofu boxes
+sudo apt-get install -y fonts-hack-nerd-font 2>/dev/null || {
+  mkdir -p "$HOME/.local/share/fonts"
+  curl -fsSL -o /tmp/Hack.zip https://github.com/ryanoasis/nerd-fonts/releases/latest/download/Hack.zip \
+    && unzip -oq /tmp/Hack.zip -d "$HOME/.local/share/fonts" && fc-cache -f >/dev/null 2>&1 || true
+}
+
 log "Flatpak + Flathub"
 sudo apt-get install -y flatpak gnome-software-plugin-flatpak || sudo apt-get install -y flatpak
 flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
 
 log "Fish shell (set as default)"
-sudo apt-add-repository -y ppa:fish-shell/release-3 || true
-sudo apt-get update -y && sudo apt-get install -y fish
+# 24.04+ ships a current fish in universe. The release-3 PPA has no build for
+# newer LTS codenames and would hard-fail this script under `set -e`.
+sudo apt-get install -y fish || {
+  sudo apt-add-repository -y ppa:fish-shell/release-3 || true
+  sudo apt-get update -y && sudo apt-get install -y fish
+}
 FISH_PATH="$(command -v fish)"
 grep -qx "$FISH_PATH" /etc/shells || echo "$FISH_PATH" | sudo tee -a /etc/shells >/dev/null
 [ "${SHELL:-}" = "$FISH_PATH" ] || chsh -s "$FISH_PATH" || echo "chsh later: chsh -s $FISH_PATH"
@@ -58,9 +71,17 @@ fish -c 'curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/fun
 
 log "fnm (Node LTS) + Bun"
 have fnm || curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell
-export PATH="$HOME/.local/share/fnm:$PATH"; eval "$(fnm env 2>/dev/null || true)"
-have fnm && fnm install --lts || true
+export PATH="$HOME/.local/share/fnm:$PATH"
+if have fnm; then
+  fnm install --lts || true
+  fnm use --install-if-missing lts-latest || true
+  # re-eval AFTER the install so node/npm are on PATH for the npm -g step below
+  eval "$(fnm env 2>/dev/null || true)"
+  NODE_BIN="$(dirname "$(fnm exec --using=lts-latest command -v node 2>/dev/null || true)" 2>/dev/null || true)"
+  [ -n "$NODE_BIN" ] && [ -d "$NODE_BIN" ] && export PATH="$NODE_BIN:$PATH"
+fi
 have bun || curl -fsSL https://bun.sh/install | bash
+export PATH="$HOME/.bun/bin:$PATH"
 
 log "GitHub CLI"
 have gh || { curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg status=none; sudo chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg; echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null; sudo apt-get update -y; sudo apt-get install -y gh; }
@@ -85,7 +106,8 @@ have claude-desktop || {
 }
 
 log "Global npm CLI tools (from your WSL)"
-npm install -g \
+have npm || echo "!! npm NOT on PATH - Claude Code + CLIs will be MISSING. Fix: 'fnm install --lts; fnm use lts-latest' then re-run this script."
+have npm && npm install -g \
   @anthropic-ai/claude-code @google/gemini-cli @playwright/mcp chrome-devtools-mcp \
   @upstash/qstash-cli neonctl ngrok pm2 stripe vercel task-master-ai || true
 
@@ -111,8 +133,15 @@ if [ "$GDRIVE_TOOL" = "insync" ]; then
   log "Insync (Google Drive GUI mirror)"
   have insync || {
     curl -fsSL https://d2t3ff60b2tol4.cloudfront.net/repomd.xml.key | gpg --dearmor | sudo dd of=/usr/share/keyrings/insync.gpg status=none || true
-    echo "deb [signed-by=/usr/share/keyrings/insync.gpg] http://apt.insync.io/ubuntu $(lsb_release -cs) non-free contrib" | sudo tee /etc/apt/sources.list.d/insync.list >/dev/null
-    sudo apt-get update -y && sudo apt-get install -y insync || echo "⚠ Insync repo failed — grab the .deb from https://www.insynchq.com/downloads"
+    INSYNC_SUITE="$(lsb_release -cs)"
+    echo "deb [signed-by=/usr/share/keyrings/insync.gpg] http://apt.insync.io/ubuntu $INSYNC_SUITE non-free contrib" | sudo tee /etc/apt/sources.list.d/insync.list >/dev/null
+    sudo apt-get update -y || true
+    sudo apt-get install -y insync || {
+      echo "!! No Insync build for '$INSYNC_SUITE' - retrying against 'noble' (24.04)"
+      echo "deb [signed-by=/usr/share/keyrings/insync.gpg] http://apt.insync.io/ubuntu noble non-free contrib" | sudo tee /etc/apt/sources.list.d/insync.list >/dev/null
+      sudo apt-get update -y || true
+      sudo apt-get install -y insync || echo "!! Insync failed - grab the .deb from https://www.insynchq.com/downloads, or set GDRIVE_TOOL=rclone"
+    }
   }
 else
   log "rclone (Google Drive CLI — free)"
@@ -127,21 +156,47 @@ mkdir -p "$HOME/.config/fish"
 [ -f "$SCRIPT_DIR/starship.toml" ] && cp "$SCRIPT_DIR/starship.toml" "$HOME/.config/starship.toml"
 
 # ── clone projects ──────────────────────────────────────────
+log "GitHub auth (needed before any clone can succeed)"
+if have gh && ! gh auth status >/dev/null 2>&1; then
+  echo "  Not logged in. Opening 'gh auth login' - pick GitHub.com, HTTPS, login via browser."
+  gh auth login || echo "  !! gh auth login skipped - clones below will fail; re-run this script after logging in."
+fi
+have gh && gh auth setup-git >/dev/null 2>&1 || true
+# Upload the SSH key we generated so future git+ssh also works
+if have gh && [ -f "$HOME/.ssh/id_ed25519.pub" ]; then
+  gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$(hostname)" >/dev/null 2>&1 || true
+fi
+
 log "Cloning projects into $PROJECTS_DIR"
 mkdir -p "$PROJECTS_DIR"
+CLONE_FAILED=()
 if [ -f "$SCRIPT_DIR/repos.txt" ]; then
-  while IFS= read -r r; do
-    r="${r%%#*}"; r="$(echo "$r" | xargs)"; [ -z "$r" ] && continue
-    name="$(basename "$r" .git)"
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    # optional 2nd column renames the local folder
+    read -r url dir _ <<<"$line"
+    [ -z "${url:-}" ] && continue
+    name="${dir:-$(basename "$url" .git)}"
     [ -d "$PROJECTS_DIR/$name" ] && { echo "  skip $name (exists)"; continue; }
-    echo "  cloning $name"; git -C "$PROJECTS_DIR" clone "$r" || echo "  ⚠ failed $name (run 'gh auth login' first for SSH access)"
+    echo "  cloning $name"
+    git -C "$PROJECTS_DIR" clone "$url" "$name" >/dev/null 2>&1 || {
+      echo "  !! failed $name"
+      CLONE_FAILED+=("$name")
+    }
   done < "$SCRIPT_DIR/repos.txt"
+fi
+if [ ${#CLONE_FAILED[@]} -gt 0 ]; then
+  echo ""
+  echo "  !! ${#CLONE_FAILED[@]} repo(s) did NOT clone: ${CLONE_FAILED[*]}"
+  echo "     Fix with 'gh auth login', then re-run this script (it is idempotent)."
 fi
 
 log "✅ DONE — reboot, then:"
 cat <<'NEXT'
-  1. gh auth login              (uploads your SSH key to GitHub)
+  1. bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg   (puts your .env files back)
   2. Open Insync -> sign in -> re-mirror your Drive folders (Dox, SparkGames) back to ~/
   3. Open Bitwarden -> sign in -> restore passwords
-  4. Log out/in once so fish + docker group take effect
+  4. Open Claude Desktop -> sign in -> re-add your MCP servers
+  5. Log out/in once so fish + docker group take effect
+  6. Set your terminal font to "Hack Nerd Font" so starship glyphs render
 NEXT
