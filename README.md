@@ -8,7 +8,7 @@ One-shot setup for a fresh Ubuntu machine: fish + starship, full dev stack, Goog
 - **AI/CLI:** Claude Desktop (official Linux beta), Claude Code, Gemini CLI, plus your npm globals (playwright-mcp, chrome-devtools-mcp, vercel, stripe, neonctl, ngrok, pm2, task-master-ai, qstash-cli)
 - **Apps:** VS Code, Google Chrome, Bitwarden, OnlyOffice
 - **Cloud:** Insync (Google Drive GUI mirror) — or rclone if you flip `GDRIVE_TOOL="rclone"` in `setup.sh`
-- **Projects:** clones your 10 active repos into `~/projects` (edit `repos.txt`)
+- **Projects:** clones your 26 active repos into `~/projects` (edit `repos.txt`)
 
 ## Files in this kit
 | File | Purpose |
@@ -19,13 +19,23 @@ One-shot setup for a fresh Ubuntu machine: fish + starship, full dev stack, Goog
 | `config.fish` / `starship.toml` | shell + prompt config |
 | `repos.txt` | projects to auto-clone |
 
+## Target machine
+**GEEKOM A8** (Ryzen 7 8745HS, Radeon 780M, 32GB DDR5) running **Ubuntu 26.04 LTS "Resolute Raccoon"**
+(released Apr 2026, supported to Apr 2031). The 780M needs no extra drivers; the script installs
+`mesa-va-drivers` for ffmpeg hardware encode/decode.
+
+> The old i9 tower is **not** being wiped. It stays as a working fallback until the A8 is fully
+> proven, and `E:\_git-backups` on it still holds the only copy of Steam2D / VR-HRM git history.
+
 ## Before you wipe Windows (do these first)
 1. ✅ Google Drive tray icon says **"up to date"** (Dox + SparkGames fully mirrored)
 2. ✅ All git repos pushed; agent memory pushed (done)
 3. **Run `bash backup-secrets.sh` in WSL** → encrypts your 27 `.env` files + tokens → copy the `.gpg` file to Google Drive (these are gitignored, GitHub does NOT have them)
 4. Export **Chrome passwords → Bitwarden**, then delete the CSV
 5. Note anything license-bound (Windows key, app licences) — jot into Bitwarden
-6. Create Ubuntu USB: download **Ubuntu LTS** ISO → flash with **Ventoy** or **Rufus**
+6. Create Ubuntu USB: download **Ubuntu 26.04 LTS Desktop** ISO → flash with **Rufus** (simplest)
+   or **Ventoy** (stick stays reusable for other ISOs). 8GB stick minimum, 16GB comfortable.
+   Do **not** pre-format the stick yourself; both tools wipe and format it for you.
 7. This `ubuntu-setup` folder is already in Google Drive ✓
 
 ## Install steps (on the new Ubuntu)
@@ -35,12 +45,15 @@ cd ~ && git clone https://github.com/muammar-yacoob/ubuntu-setup.git
 cd ubuntu-setup
 bash setup.sh
 ```
+The script pauses partway to run `gh auth login` (pick GitHub.com → HTTPS → browser). That has to
+happen **before** the clone step or every repo fails, so don't skip it.
+
 Then reboot and:
-1. `gh auth login` — uploads your SSH key to GitHub (enables repo clones)
-2. `bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg` — puts your `.env` files + tokens back
-3. Open **Insync** → sign in → re-mirror **Dox** and **SparkGames** back down
-4. Open **Claude Desktop** and **Bitwarden** → sign in
-5. Log out/in once (fish + docker group activate)
+1. `bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg` — puts your `.env` files + tokens back
+2. Open **Insync** → sign in → re-mirror **Dox** and **SparkGames** back down
+3. Open **Claude Desktop** and **Bitwarden** → sign in, re-add MCP servers
+4. Log out/in once (fish + docker group activate)
+5. Set the terminal font to **Hack Nerd Font** so starship glyphs render
 
 ## Keep Drive clean (never re-bloat)
 The #1 rule that fixes it permanently:
@@ -49,7 +62,17 @@ The #1 rule that fixes it permanently:
   - **rclone:** `rclone bisync ~/DriveSync gdrive: --filter-from ~/ubuntu-setup/drive-sync-excludes.txt`
   - **Insync:** copy the patterns from `drive-sync-excludes.txt` into Preferences → Ignore rules.
 
+## repos.txt format
+One git URL per line, with an **optional second column** to rename the local folder:
+```
+git@github.com:muammar-yacoob/Cleaner.git    KLean
+```
+Needed because a few repo names drifted from the folder names you actually use
+(`Cleaner`→`KLean`, `quickpeek`→`QuickPeek`, `sparkstack-site`→`spark-stack`,
+`vidlet-website`→`vidlet-web`, `clipboard-image-terminal`→`vscode-clipboard-image`).
+
 ## Notes
 - Script is **idempotent** — safe to re-run; it skips what's already installed.
+- If anything fails to clone, the script prints a summary at the end. Fix auth, re-run.
 - Insync is ~£30 one-off. For free, set `GDRIVE_TOOL="rclone"` (CLI, `rclone bisync`).
 - Nerd-font glyphs in the prompt: install a Nerd Font and set it in your terminal profile if icons look off.
