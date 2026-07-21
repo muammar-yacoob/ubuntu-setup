@@ -68,11 +68,17 @@ bash setup.sh
 `gh auth login` comes **first**. If the kit repo is private you can't clone it otherwise,
 and every project clone later depends on that auth too.
 
-Then:
+Then restore your secrets. **Name the file explicitly — never use a wildcard:**
 ```bash
-bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg   # .env files back in place
-bash doctor.sh                                          # what actually landed
+bash restore-secrets.sh ~/Downloads/secrets-backup-20260721-verified38.tar.gz.gpg
+bash doctor.sh
 ```
+
+A glob like `secrets-backup-*.tar.gz.gpg` expands **alphabetically**, so if you keep
+more than one backup it resolves to the *oldest*, and you would silently restore
+stale secrets with no error. The script now refuses more than one argument, but type
+the full name anyway. It ends by printing how many `.env` files it restored — check
+that number is the one you expect.
 
 Reboot, then log out and back in once so fish and the docker group take effect.
 Set your terminal font to a **Nerd Font** or the prompt renders as boxes.
@@ -139,7 +145,7 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 | `preflight.sh` | **old machine** — read-only GO/NO-GO audit before wiping |
 | `backup-secrets.sh` | **old machine** — encrypt all `.env` + tokens into one `.gpg` |
 | `setup.sh` | **new machine** — the installer |
-| `restore-secrets.sh` | **new machine** — put `.env` files back |
+| `restore-secrets.sh` | **new machine** — put `.env` files back (pass ONE file, no wildcard) |
 | `doctor.sh` | **new machine** — verify what installed |
 | `config.fish`, `starship.toml` | shell + prompt config |
 | `repos.txt` | optional explicit repo list |
@@ -151,7 +157,8 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 
 Each of these cost real time before it was fixed:
 
-- **gpg "Inappropriate ioctl for device"** — no TTY for the passphrase prompt. `backup-secrets.sh` exports `GPG_TTY` and falls back to loopback pinentry.
+- **gpg "Inappropriate ioctl for device"** — no TTY for the passphrase prompt. **Both** `backup-secrets.sh` and `restore-secrets.sh` export `GPG_TTY`, launch the agent, and fall back to loopback pinentry. (The restore script was missed the first time round and would have failed identically on the new machine.)
+- **A wildcard restoring the WRONG backup** — `secrets-backup-*.tar.gz.gpg` expands alphabetically, so with more than one backup present `$1` is the *oldest*. That restores stale secrets silently, with no error. `restore-secrets.sh` now refuses to run with more than one argument, and aborts if nothing decrypted rather than reporting success on an empty archive.
 - **Backups that look fine but aren't** — the tarball is written to a file before encrypting, never piped into gpg's stdin, and the script then decrypts its own output and counts the files before reporting success.
 - **npm globals silently skipped** — `fnm env` was evaluated before the Node install, so `npm` wasn't on `PATH` and every global CLI vanished with no error. Now re-evaluated after install, and it warns loudly.
 - **Clones failing on a fresh machine** — `gh auth login` now runs before the clone step, not after.
