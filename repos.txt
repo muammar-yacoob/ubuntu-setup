@@ -1,49 +1,23 @@
-# Projects to clone back into ~/projects.
-# Format:  <git-url>  [local-dir-name]
-# The optional 2nd column renames the folder so your paths match your WSL habits
-# (e.g. the KLean project lives in a GitHub repo called "Cleaner").
+# Which repos to clone into ~/projects.
 #
-# To clone EVERYTHING instead, run after 'gh auth login':
-#   gh repo list muammar-yacoob --limit 200 --json sshUrl -q '.[].sshUrl' > repos.txt
-
-# ── agent brain: CLONE THIS FIRST, it holds Donna/Dex/Penny/Harvey memory ──
-git@github.com:muammar-yacoob/spark-agents.git
-
-# ── platform / shared infra ──
-git@github.com:muammar-yacoob/spark-pay.git
-git@github.com:muammar-yacoob/spark-ai.git
-git@github.com:muammar-yacoob/spark-ci.git
-git@github.com:muammar-yacoob/SparkStack.git
-git@github.com:muammar-yacoob/spark-stripe-boilerplate.git
-
-# ── live products ──
-git@github.com:muammar-yacoob/Bottled.git
-git@github.com:muammar-yacoob/ViralCat.git
-git@github.com:muammar-yacoob/Sellular.git
-git@github.com:muammar-yacoob/VidLet.git
-git@github.com:muammar-yacoob/vidlet-desktop.git
-git@github.com:muammar-yacoob/still-applying.git
-git@github.com:muammar-yacoob/Cleaner.git                  KLean
-git@github.com:muammar-yacoob/quickpeek.git                QuickPeek
-git@github.com:muammar-yacoob/TextPert.git
-git@github.com:muammar-yacoob/PitchPlease.git
-git@github.com:muammar-yacoob/BotOrNot.git
-git@github.com:muammar-yacoob/safesound.git
-git@github.com:muammar-yacoob/ExpoTemplate.git
-
-# ── marketing sites ──
-git@github.com:muammar-yacoob/spark-apps-website.git
-git@github.com:muammar-yacoob/sparkstack-site.git          spark-stack
-git@github.com:muammar-yacoob/expotemplate-site.git
-git@github.com:muammar-yacoob/vidlet-website.git           vidlet-web
-git@github.com:muammar-yacoob/piclet-website.git
-
-# ── tooling ──
-git@github.com:muammar-yacoob/spark-discord-bot.git
-git@github.com:muammar-yacoob/clipboard-image-terminal.git vscode-clipboard-image
-
-# ── dormant (uncomment if you want them locally) ──
-# git@github.com:muammar-yacoob/PicLet.git
-# git@github.com:muammar-yacoob/pdfile.git
-# git@github.com:muammar-yacoob/unity-mcp.git
-# git@github.com:muammar-yacoob/spark-games-website.git
+# LEAVE THIS FILE EMPTY to auto-discover from your GitHub account.
+# setup.sh reads REPOS_MODE at the top of the script:
+#
+#   auto-recent  (default) every repo you pushed to in the last REPOS_DAYS days
+#   auto-all                every non-archived repo you own
+#   file                    only the explicit list below
+#
+# Auto-discovery needs `gh auth login` first, which setup.sh handles.
+# It means you never maintain this list by hand, and no repo names are
+# committed to this kit.
+#
+# ── explicit list format (only used when REPOS_MODE="file") ──
+#   <git-url>  [local-folder-name]
+#
+# The optional second column renames the folder on disk. Useful when a repo
+# name drifted from the folder name you actually think in:
+#
+#   git@github.com:you/Cleaner.git              KLean
+#   git@github.com:you/my-site-repo.git         my-site
+#
+# Lines starting with # are ignored.
