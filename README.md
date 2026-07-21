@@ -1,78 +1,167 @@
-# Ubuntu Transition Kit — Muammar / SparkGames
+# Windows → Ubuntu Transition Kit
 
-One-shot setup for a fresh Ubuntu machine: fish + starship, full dev stack, Google Drive sync, OnlyOffice, Bitwarden, and auto-clone of your projects.
+Move a working dev machine off Windows (or WSL) onto a clean Ubuntu install, without
+losing anything. One script proves you're safe to wipe, one script rebuilds the machine,
+one script tells you what landed.
 
-## What it installs
-- **Shell:** fish (default) + fisher + starship + plugins (nvm, fzf, autopair, z) — mirrors your WSL setup
-- **Dev:** build-essential, git, gh, Docker, fnm (Node LTS), Bun, Python, .NET SDK, openjdk-17, cmake, adb, ffmpeg, imagemagick, ripgrep/fd/fzf/bat/eza/jq, screen, zsh
-- **AI/CLI:** Claude Desktop (official Linux beta), Claude Code, Gemini CLI, plus your npm globals (playwright-mcp, chrome-devtools-mcp, vercel, stripe, neonctl, ngrok, pm2, task-master-ai, qstash-cli)
-- **Apps:** VS Code, Google Chrome, Bitwarden, OnlyOffice
-- **Cloud:** Insync (Google Drive GUI mirror) — or rclone if you flip `GDRIVE_TOOL="rclone"` in `setup.sh`
-- **Projects:** clones your 26 active repos into `~/projects` (edit `repos.txt`)
+The hard part of this migration isn't installing packages. It's the stuff that lives
+**only** on the old disk: `.env` files that are gitignored, repos with no remote,
+stashes that `git push` silently ignores, and loose scripts in your home directory.
+This kit is built around that problem.
 
-## Files in this kit
-| File | Purpose |
-|---|---|
-| `setup.sh` | main installer (run on new Ubuntu) |
-| `backup-secrets.sh` | **run in WSL BEFORE wiping** — encrypts your .env files + tokens |
-| `restore-secrets.sh` | run on new Ubuntu after setup.sh — restores them |
-| `config.fish` / `starship.toml` | shell + prompt config |
-| `repos.txt` | projects to auto-clone |
+---
 
-## Target machine
-**GEEKOM A8** (Ryzen 7 8745HS, Radeon 780M, 32GB DDR5) running **Ubuntu 26.04 LTS "Resolute Raccoon"**
-(released Apr 2026, supported to Apr 2031). The 780M needs no extra drivers; the script installs
-`mesa-va-drivers` for ffmpeg hardware encode/decode.
+## The three phases
 
-> The old i9 tower is **not** being wiped. It stays as a working fallback until the A8 is fully
-> proven, and `E:\_git-backups` on it still holds the only copy of Steam2D / VR-HRM git history.
+| Phase | Where | Script |
+|---|---|---|
+| 1. Prove you're safe to wipe | old machine | `preflight.sh` |
+| 2. Rebuild the machine | new Ubuntu | `setup.sh` |
+| 3. Confirm what landed | new Ubuntu | `doctor.sh` |
 
-## Before you wipe Windows (do these first)
-1. ✅ Google Drive tray icon says **"up to date"** (Dox + SparkGames fully mirrored)
-2. ✅ All git repos pushed; agent memory pushed (done)
-3. **Run `bash backup-secrets.sh` in WSL** → encrypts your 27 `.env` files + tokens → copy the `.gpg` file to Google Drive (these are gitignored, GitHub does NOT have them)
-4. Export **Chrome passwords → Bitwarden**, then delete the CSV
-5. Note anything license-bound (Windows key, app licences) — jot into Bitwarden
-6. Create Ubuntu USB: download **Ubuntu 26.04 LTS Desktop** ISO → flash with **Rufus** (simplest)
-   or **Ventoy** (stick stays reusable for other ISOs). 8GB stick minimum, 16GB comfortable.
-   Do **not** pre-format the stick yourself; both tools wipe and format it for you.
-7. This `ubuntu-setup` folder is already in Google Drive ✓
+---
 
-## Install steps (on the new Ubuntu)
+## Phase 1 — on the OLD machine
+
 ```bash
-# get the kit (from Drive web, or clone if you pushed it to GitHub)
-cd ~ && git clone https://github.com/muammar-yacoob/ubuntu-setup.git
-cd ubuntu-setup
+bash backup-secrets.sh     # encrypt every .env + token into one .gpg file
+bash preflight.sh          # read-only audit; prints GO or NO-GO
+```
+
+`preflight.sh` changes nothing. It walks every git repo you own and flags:
+
+- **repos with no remote** — history that exists only on this disk
+- **unpushed commits** and **stashes** (`git push` does not push stashes)
+- **uncommitted files**
+- **loose scripts in `~`** that belong to no repo
+- whether your secrets bundle **exists, is recent, and is a plausible size**
+- whether a copy of it exists **off this machine**
+
+It exits non-zero on any blocker. Do not wipe until it says GO.
+
+Then, manually: cloud drive says "up to date", browser passwords exported to a
+password manager, licence keys noted.
+
+### Making the USB
+
+Download the Ubuntu LTS Desktop ISO, flash with [Rufus](https://rufus.ie) (simplest)
+or [Ventoy](https://ventoy.net) (stick stays reusable). 8GB minimum.
+
+**Do not format the stick yourself.** Both tools wipe and format it for you; formatting
+first is a wasted step. In Rufus: partition scheme **GPT**, target **UEFI (non CSM)**.
+
+Verify the download before you trust it:
+```bash
+sha256sum ubuntu-*-desktop-amd64.iso   # compare against the SHA256SUMS on the mirror
+```
+
+---
+
+## Phase 2 — on the NEW Ubuntu
+
+```bash
+sudo apt update && sudo apt install -y gh && gh auth login
+git clone https://github.com/<you>/ubuntu-setup.git && cd ubuntu-setup
 bash setup.sh
 ```
-The script pauses partway to run `gh auth login` (pick GitHub.com → HTTPS → browser). That has to
-happen **before** the clone step or every repo fails, so don't skip it.
 
-Then reboot and:
-1. `bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg` — puts your `.env` files + tokens back
-2. Open **Insync** → sign in → re-mirror **Dox** and **SparkGames** back down
-3. Open **Claude Desktop** and **Bitwarden** → sign in, re-add MCP servers
-4. Log out/in once (fish + docker group activate)
-5. Set the terminal font to **Hack Nerd Font** so starship glyphs render
+`gh auth login` comes **first**. If the kit repo is private you can't clone it otherwise,
+and every project clone later depends on that auth too.
 
-## Keep Drive clean (never re-bloat)
-The #1 rule that fixes it permanently:
-- **Keep code repos in `~/projects`, NOT inside any Drive-synced folder.** Then Drive never sees a single `.git`/`Library` file. Clone with the setup script; sync only *documents* to Drive.
-- If you do sync a folder that contains code, use the exclude filter so junk never uploads:
-  - **rclone:** `rclone bisync ~/DriveSync gdrive: --filter-from ~/ubuntu-setup/drive-sync-excludes.txt`
-  - **Insync:** copy the patterns from `drive-sync-excludes.txt` into Preferences → Ignore rules.
-
-## repos.txt format
-One git URL per line, with an **optional second column** to rename the local folder:
+Then:
+```bash
+bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg   # .env files back in place
+bash doctor.sh                                          # what actually landed
 ```
-git@github.com:muammar-yacoob/Cleaner.git    KLean
-```
-Needed because a few repo names drifted from the folder names you actually use
-(`Cleaner`→`KLean`, `quickpeek`→`QuickPeek`, `sparkstack-site`→`spark-stack`,
-`vidlet-website`→`vidlet-web`, `clipboard-image-terminal`→`vscode-clipboard-image`).
 
-## Notes
-- Script is **idempotent** — safe to re-run; it skips what's already installed.
-- If anything fails to clone, the script prints a summary at the end. Fix auth, re-run.
-- Insync is ~£30 one-off. For free, set `GDRIVE_TOOL="rclone"` (CLI, `rclone bisync`).
-- Nerd-font glyphs in the prompt: install a Nerd Font and set it in your terminal profile if icons look off.
+Reboot, then log out and back in once so fish and the docker group take effect.
+Set your terminal font to a **Nerd Font** or the prompt renders as boxes.
+
+---
+
+## What `setup.sh` installs
+
+- **Shell** — fish (default) + fisher + starship, with fzf / autopair / z
+- **Dev** — build-essential, git, gh, Docker, fnm (Node LTS), Bun, Python, .NET, JDK 17, cmake, adb, ffmpeg, imagemagick, ripgrep, fd, bat, eza, jq
+- **AI CLIs** — Claude Code, Claude Desktop (official Linux beta), Gemini CLI, plus MCP servers
+- **Apps** — VS Code, Chrome, Bitwarden, OnlyOffice
+- **GPU** — `mesa-va-drivers` for hardware video encode/decode (AMD/Intel iGPU)
+- **Cloud** — Insync, or set `GDRIVE_TOOL="rclone"` for the free CLI route
+- **Projects** — clones your repos into `~/projects`
+
+Idempotent. Safe to re-run; it skips what's already there.
+
+---
+
+## Choosing which repos get cloned
+
+Set `REPOS_MODE` at the top of `setup.sh`:
+
+| Mode | Behaviour |
+|---|---|
+| `auto-recent` | *(default)* every repo you pushed to in the last `REPOS_DAYS` days |
+| `auto-all` | every non-archived repo you own |
+| `file` | only what's listed in `repos.txt` |
+
+Auto-discovery uses `gh repo list`, so you never maintain a list by hand and no repo
+names are committed to this kit. Explicit entries in `repos.txt` are always added on
+top of whatever discovery finds.
+
+`repos.txt` takes an optional second column to rename the local folder, for when a repo
+name drifted from the folder name you think in:
+
+```
+git@github.com:you/Cleaner.git    KLean
+```
+
+---
+
+## Keeping cloud storage clean
+
+The one rule that fixes this permanently:
+
+> **Keep code repos in `~/projects`, never inside a synced folder.**
+
+Then your cloud drive never sees a single `.git` object or `node_modules`. Sync
+documents, not code. If you must sync a folder containing code, use the filter:
+
+```bash
+rclone bisync ~/DriveSync gdrive: --filter-from drive-sync-excludes.txt
+```
+For Insync, paste the same patterns into Preferences → Ignore rules.
+
+---
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `preflight.sh` | **old machine** — read-only GO/NO-GO audit before wiping |
+| `backup-secrets.sh` | **old machine** — encrypt all `.env` + tokens into one `.gpg` |
+| `setup.sh` | **new machine** — the installer |
+| `restore-secrets.sh` | **new machine** — put `.env` files back |
+| `doctor.sh` | **new machine** — verify what installed |
+| `config.fish`, `starship.toml` | shell + prompt config |
+| `repos.txt` | optional explicit repo list |
+| `drive-sync-excludes.txt` | ignore patterns for rclone / Insync |
+
+---
+
+## Gotchas this kit already handles
+
+Each of these cost real time before it was fixed:
+
+- **gpg "Inappropriate ioctl for device"** — no TTY for the passphrase prompt. `backup-secrets.sh` exports `GPG_TTY` and falls back to loopback pinentry.
+- **Backups that look fine but aren't** — the tarball is written to a file before encrypting, never piped into gpg's stdin, and the script then decrypts its own output and counts the files before reporting success.
+- **npm globals silently skipped** — `fnm env` was evaluated before the Node install, so `npm` wasn't on `PATH` and every global CLI vanished with no error. Now re-evaluated after install, and it warns loudly.
+- **Clones failing on a fresh machine** — `gh auth login` now runs before the clone step, not after.
+- **Third-party PPAs with no build for a new LTS** — distro packages first, PPA only as fallback.
+- **Vendor apt repos lagging a new LTS codename** — falls back to the previous LTS suite.
+- **`wsl` command not found** — you're already inside WSL. Windows interop is off.
+- **`sudo mount` hanging** — mounting a Windows drive inside WSL needs an interactive sudo prompt; do the copy from Windows instead.
+
+---
+
+## Licence
+
+MIT. Fork it, strip `repos.txt`, make it yours.

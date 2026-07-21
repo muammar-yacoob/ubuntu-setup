@@ -13,6 +13,8 @@ GIT_NAME="Muammar Yacoob"
 GIT_EMAIL="muammar.yacoob@gmail.com"
 GDRIVE_TOOL="insync"            # "insync" = GUI mirror (like Drive for Desktop) | "rclone" = free CLI
 PROJECTS_DIR="$HOME/projects"
+REPOS_MODE="auto-recent"        # auto-recent | auto-all | file   (see repos.txt)
+REPOS_DAYS=120                  # for auto-recent: how far back counts as "active"
 ### ────────────────────────────────────────────────────────
 
 log(){ printf "\n\033[1;36m▶ %s\033[0m\n" "$1"; }
@@ -167,10 +169,36 @@ if have gh && [ -f "$HOME/.ssh/id_ed25519.pub" ]; then
   gh ssh-key add "$HOME/.ssh/id_ed25519.pub" --title "$(hostname)" >/dev/null 2>&1 || true
 fi
 
+log "Working out which repos to clone (REPOS_MODE=$REPOS_MODE)"
+REPO_LIST="$(mktemp)"; trap 'rm -f "$REPO_LIST"' EXIT
+case "$REPOS_MODE" in
+  auto-all)
+    gh repo list --limit 300 --no-archived --json sshUrl -q '.[].sshUrl' > "$REPO_LIST" 2>/dev/null || true
+    ;;
+  auto-recent)
+    CUTOFF=$(date -u -d "-${REPOS_DAYS} days" +%Y-%m-%d 2>/dev/null || echo "1970-01-01")
+    gh repo list --limit 300 --no-archived --json sshUrl,pushedAt \
+      -q ".[] | select(.pushedAt >= \"$CUTOFF\") | .sshUrl" > "$REPO_LIST" 2>/dev/null || true
+    ;;
+  *)
+    [ -f "$SCRIPT_DIR/repos.txt" ] && cp "$SCRIPT_DIR/repos.txt" "$REPO_LIST"
+    ;;
+esac
+# any explicit entries in repos.txt always win, appended on top of discovery
+if [ -f "$SCRIPT_DIR/repos.txt" ] && [ "$REPOS_MODE" != "file" ]; then
+  grep -E '^[[:space:]]*[^#[:space:]]' "$SCRIPT_DIR/repos.txt" >> "$REPO_LIST" 2>/dev/null || true
+fi
+found=$(grep -cE '^[[:space:]]*[^#[:space:]]' "$REPO_LIST" 2>/dev/null || echo 0)
+echo "  $found repo(s) to clone"
+if [ "$found" = "0" ]; then
+  echo "  !! none found. Either 'gh auth login' did not complete, or set REPOS_MODE=\"file\""
+  echo "     and list repos in repos.txt, then re-run this script."
+fi
+
 log "Cloning projects into $PROJECTS_DIR"
 mkdir -p "$PROJECTS_DIR"
 CLONE_FAILED=()
-if [ -f "$SCRIPT_DIR/repos.txt" ]; then
+if [ -s "$REPO_LIST" ]; then
   while IFS= read -r line; do
     line="${line%%#*}"
     # optional 2nd column renames the local folder
@@ -183,7 +211,7 @@ if [ -f "$SCRIPT_DIR/repos.txt" ]; then
       echo "  !! failed $name"
       CLONE_FAILED+=("$name")
     }
-  done < "$SCRIPT_DIR/repos.txt"
+  done < "$REPO_LIST"
 fi
 if [ ${#CLONE_FAILED[@]} -gt 0 ]; then
   echo ""
@@ -191,7 +219,9 @@ if [ ${#CLONE_FAILED[@]} -gt 0 ]; then
   echo "     Fix with 'gh auth login', then re-run this script (it is idempotent)."
 fi
 
-log "✅ DONE — reboot, then:"
+log "✅ DONE — verify with:  bash doctor.sh"
+echo
+log "Then reboot and:"
 cat <<'NEXT'
   1. bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg   (puts your .env files back)
   2. Open Insync -> sign in -> re-mirror your Drive folders (Dox, SparkGames) back to ~/
