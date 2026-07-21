@@ -5,6 +5,12 @@
 #  encrypted file. You choose the passphrase — it is never stored.
 # ============================================================
 set -euo pipefail
+
+# gpg needs a TTY to prompt for the passphrase. Without this it dies with
+# "Inappropriate ioctl for device" under WSL, ssh, and most non-login shells.
+export GPG_TTY="$(tty 2>/dev/null || echo /dev/tty)"
+gpgconf --launch gpg-agent 2>/dev/null || true
+
 OUT="$HOME/secrets-backup-$(date +%Y%m%d).tar.gz.gpg"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
@@ -26,7 +32,17 @@ for f in ~/.npmrc ~/.config/gh/hosts.yml ~/.git-credentials ~/.aws/credentials \
 done
 
 echo "Encrypting (you'll be asked for a passphrase — REMEMBER IT)..."
-tar -czf - -C "$TMP" . | gpg -c --cipher-algo AES256 -o "$OUT"
+if ! tar -czf - -C "$TMP" . | gpg -c --cipher-algo AES256 -o "$OUT"; then
+  echo "gpg prompt failed, retrying with loopback pinentry..."
+  rm -f "$OUT"
+  tar -czf - -C "$TMP" . | gpg -c --cipher-algo AES256 --pinentry-mode loopback -o "$OUT"
+fi
+
+# never ship an empty/failed bundle
+if [ ! -s "$OUT" ]; then
+  echo "ERROR: backup is empty. NOT overwriting anything. Aborting."
+  rm -f "$OUT"; exit 1
+fi
 
 echo
 echo "✅ Encrypted secrets backup created:"
