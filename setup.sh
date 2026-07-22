@@ -65,8 +65,15 @@ FISH_PATH="$(command -v fish)"
 grep -qx "$FISH_PATH" /etc/shells || echo "$FISH_PATH" | sudo tee -a /etc/shells >/dev/null
 [ "${SHELL:-}" = "$FISH_PATH" ] || chsh -s "$FISH_PATH" || echo "chsh later: chsh -s $FISH_PATH"
 
-log "Starship prompt"
-have starship || curl -sS https://starship.rs/install.sh | sh -s -- -y
+log "oh-my-posh prompt (+ starship as a fallback)"
+have oh-my-posh || curl -s https://ohmyposh.dev/install.sh | bash -s -- -d "$HOME/.local/bin"
+have starship   || curl -sS https://starship.rs/install.sh | sh -s -- -y
+
+log "zoxide (smarter cd) + pay-respects (command correction, type 'f')"
+have zoxide || sudo apt-get install -y zoxide || curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
+# pay-respects is the maintained Rust replacement for thefuck; thefuck is
+# Python and breaks on modern Python (it still imports the removed `imp` module)
+have pay-respects || curl -sSf https://raw.githubusercontent.com/iffse/pay-respects/main/install.sh | sh 2>/dev/null || true
 
 log "Fisher + fish plugins"
 fish -c 'curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher install jorgebucaran/fisher jorgebucaran/nvm.fish patrickf1/fzf.fish jorgebucaran/autopair.fish jethrokuan/z' || true
@@ -161,10 +168,17 @@ else
 fi
 
 # ── dotfiles: fish config + starship ────────────────────────
-log "Installing fish + starship configs"
-mkdir -p "$HOME/.config/fish"
-[ -f "$SCRIPT_DIR/config.fish" ] && cp "$SCRIPT_DIR/config.fish" "$HOME/.config/fish/config.fish"
-[ -f "$SCRIPT_DIR/starship.toml" ] && cp "$SCRIPT_DIR/starship.toml" "$HOME/.config/starship.toml"
+log "Installing fish + prompt configs"
+mkdir -p "$HOME/.config/fish" "$HOME/.config/oh-my-posh"
+[ -f "$SCRIPT_DIR/config.fish" ]     && cp "$SCRIPT_DIR/config.fish"     "$HOME/.config/fish/config.fish"
+[ -f "$SCRIPT_DIR/theme.omp.json" ]  && cp "$SCRIPT_DIR/theme.omp.json"  "$HOME/.config/oh-my-posh/theme.omp.json"
+[ -f "$SCRIPT_DIR/starship.toml" ]   && cp "$SCRIPT_DIR/starship.toml"   "$HOME/.config/starship.toml"
+# API keys live here, never in config.fish (which is committed)
+if [ ! -f "$HOME/.config/fish/secrets.fish" ]; then
+  printf '# API keys only. chmod 600. Never commit.\n# set -gx GROQ_API_KEY gsk_...\n' > "$HOME/.config/fish/secrets.fish"
+  chmod 600 "$HOME/.config/fish/secrets.fish"
+  echo "  created ~/.config/fish/secrets.fish for your API keys"
+fi
 
 # ── clone projects ──────────────────────────────────────────
 log "GitHub auth (needed before any clone can succeed)"
@@ -237,5 +251,6 @@ cat <<'NEXT'
   3. Open Bitwarden -> sign in -> restore passwords
   4. Open Claude Desktop -> sign in -> re-add your MCP servers
   5. Log out/in once so fish + docker group take effect
-  6. Set your terminal font to "Hack Nerd Font" so starship glyphs render
+  6. Set your terminal font to "Hack Nerd Font" so prompt glyphs render
+  7. Put your API keys in ~/.config/fish/secrets.fish (NOT config.fish)
 NEXT
