@@ -92,7 +92,8 @@ Set your terminal font to a **Nerd Font** or the prompt renders as boxes.
 - **AI CLIs** — Claude Code, Claude Desktop (official Linux beta), Gemini CLI, plus MCP servers
 - **Apps** — VS Code, Chrome, Bitwarden, OnlyOffice
 - **GPU** — `mesa-va-drivers` for hardware video encode/decode (AMD/Intel iGPU)
-- **Cloud** — Insync, or set `GDRIVE_TOOL="rclone"` for the free CLI route
+- **Cloud** — rclone (free CLI, default). Set `GDRIVE_TOOL="insync"` for the paid GUI mirror instead
+- **Safety** — a global pre-commit hook that refuses to commit `.env` files, private keys, or anything matching a live API-key pattern
 - **Projects** — clones your repos into `~/projects`
 
 Idempotent. Safe to re-run; it skips what's already there.
@@ -150,6 +151,7 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 | `config.fish`, `starship.toml` | shell + prompt config |
 | `repos.txt` | optional explicit repo list |
 | `drive-sync-excludes.txt` | ignore patterns for rclone / Insync |
+| `githooks/pre-commit` | blocks commits containing secrets; installed globally by `setup.sh` |
 
 ---
 
@@ -168,6 +170,16 @@ Each of these cost real time before it was fixed:
 - **`sudo mount` hanging** — mounting a Windows drive inside WSL needs an interactive sudo prompt; do the copy from Windows instead.
 
 ---
+
+## After setup: connect Google Drive
+
+```bash
+rclone config          # new remote, name it: gdrive, type: drive, accept defaults
+rclone bisync ~/DriveSync gdrive: --resync --filter-from ~/ubuntu-setup/drive-sync-excludes.txt
+```
+`--resync` is needed on the **first** run only; drop it afterwards. For occasional access
+with no local copies at all, Ubuntu's Settings → Online Accounts → Google mounts Drive in
+Files with nothing to install.
 
 ## Licence
 
