@@ -25,7 +25,7 @@ fi
 echo "Collecting token/config files..."
 for f in ~/.npmrc ~/.config/gh/hosts.yml ~/.git-credentials ~/.aws/credentials \
          ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa ~/.ssh/id_rsa.pub \
-         ~/.claude.json ~/.claude/.credentials.json ~/.docker/config.json ~/.gitconfig; do
+         ~/.claude.json ~/.claude/.credentials.json ~/.docker/config.json ~/.gitconfig ~/.config/fish/secrets.fish; do
   if [ -e "$f" ]; then
     rel="${f#$HOME/}"; mkdir -p "$TMP/home/$(dirname "$rel")"; cp "$f" "$TMP/home/$rel"
   fi
