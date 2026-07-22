@@ -168,18 +168,46 @@ Each of these cost real time before it was fixed:
 - **Vendor apt repos lagging a new LTS codename** — falls back to the previous LTS suite.
 - **`wsl` command not found** — you're already inside WSL. Windows interop is off.
 - **`sudo mount` hanging** — mounting a Windows drive inside WSL needs an interactive sudo prompt; do the copy from Windows instead.
+- **`rclone config` asking more than you expected** — the interview includes `service_account_file`, an advanced-config question and a Team Drive question that short guides tend to omit. Full table above, or skip it entirely with `rclone config create gdrive drive scope=drive`.
 
 ---
 
 ## After setup: connect Google Drive
 
+**One-liner (skips the whole interview):**
 ```bash
-rclone config          # new remote, name it: gdrive, type: drive, accept defaults
+rclone config create gdrive drive scope=drive
+```
+That creates the remote and jumps straight to browser authorisation.
+
+**Or interactively**, `rclone config` asks these in order:
+
+| Prompt | Answer |
+|---|---|
+| `e/n/d/r/c/s/q>` | `n` (new remote) |
+| `name>` | `gdrive` |
+| `Storage>` | `drive` |
+| `client_id>` | Enter (blank) |
+| `client_secret>` | Enter (blank) |
+| `scope>` | `1` (full access) |
+| `service_account_file>` | Enter (blank) |
+| `Edit advanced config?` | `n` |
+| `Use web browser to automatically authenticate?` | `y` — browser opens, sign in, allow |
+| `Configure this as a Shared Drive (Team Drive)?` | `n` |
+| `Keep this "gdrive" remote?` | `y` |
+| `e/n/d/r/c/s/q>` | `q` (quit) |
+
+Anything not listed: press Enter for the default.
+
+**Then sync:**
+```bash
 rclone bisync ~/DriveSync gdrive: --resync --filter-from ~/ubuntu-setup/drive-sync-excludes.txt
 ```
-`--resync` is needed on the **first** run only; drop it afterwards. For occasional access
-with no local copies at all, Ubuntu's Settings → Online Accounts → Google mounts Drive in
-Files with nothing to install.
+`--resync` is needed on the **first** run only; drop it every time afterwards, since it
+overwrites rather than merges.
+
+For occasional access with no local copies at all, Ubuntu's Settings → Online Accounts →
+Google mounts Drive in Files with nothing to install.
 
 ## Licence
 
