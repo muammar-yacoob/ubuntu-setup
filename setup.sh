@@ -101,11 +101,15 @@ have docker || { curl -fsSL https://get.docker.com | sh; sudo usermod -aG docker
 log "VS Code"
 have code || { curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo dd of=/usr/share/keyrings/microsoft.gpg status=none; echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list >/dev/null; sudo apt-get update -y; sudo apt-get install -y code; }
 
-log "Bitwarden (secrets vault)"
-flatpak install -y flathub com.bitwarden.desktop || true
-
-log "OnlyOffice Desktop Editors"
-flatpak install -y flathub org.onlyoffice.desktopeditors || true
+# `|| true` on a flatpak install hides a total failure: the heading prints, the
+# install dies, and the run still ends with a clean-looking DONE. Say so instead.
+flat_install(){
+  log "$2"
+  flatpak install -y flathub "$1" \
+    || echo "!! $2 did NOT install. Retry after reboot:  flatpak install -y flathub $1"
+}
+flat_install com.bitwarden.desktop         "Bitwarden (secrets vault)"
+flat_install org.onlyoffice.desktopeditors "OnlyOffice Desktop Editors"
 
 log "Claude Desktop (official Linux beta)"
 have claude-desktop || {
@@ -246,11 +250,18 @@ log "✅ DONE — verify with:  bash doctor.sh"
 echo
 log "Then reboot and:"
 cat <<'NEXT'
-  1. bash restore-secrets.sh ~/secrets-backup-*.tar.gz.gpg   (puts your .env files back)
-  2. Open Insync -> sign in -> re-mirror your Drive folders (Dox, SparkGames) back to ~/
-  3. Open Bitwarden -> sign in -> restore passwords
-  4. Open Claude Desktop -> sign in -> re-add your MCP servers
-  5. Log out/in once so fish + docker group take effect
-  6. Set your terminal font to "Hack Nerd Font" so prompt glyphs render
-  7. Put your API keys in ~/.config/fish/secrets.fish (NOT config.fish)
+  1. bash doctor.sh    <- run this FIRST; it reports what ACTUALLY installed
+  2. bash restore-secrets.sh ~/secrets-backup-YYYYMMDD.tar.gz.gpg
+     Type the FULL filename. A wildcard expands alphabetically to the OLDEST
+     backup, so you would restore stale secrets with no error at all.
+  3. Google Drive — this kit installs rclone (free CLI). You do NOT need Insync,
+     which is paid and is not installed unless you set GDRIVE_TOOL="insync":
+        rclone config create gdrive drive scope=drive
+        rclone copy gdrive:<folder> ~/<folder> -P
+  4. Open Bitwarden -> sign in -> restore passwords
+  5. Open Claude Desktop -> sign in -> re-add your MCP servers
+     (optional — 'claude --resume' restores conversations without it)
+  6. Log out/in once so fish + docker group take effect
+  7. Set your terminal font to "Hack Nerd Font" so prompt glyphs render
+  8. Put your API keys in ~/.config/fish/secrets.fish (NOT config.fish)
 NEXT
