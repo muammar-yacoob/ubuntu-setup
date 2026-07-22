@@ -11,7 +11,7 @@ set -euo pipefail
 ### ─── CONFIG (edit these) ─────────────────────────────────
 GIT_NAME="Muammar Yacoob"
 GIT_EMAIL="muammar.yacoob@gmail.com"
-GDRIVE_TOOL="insync"            # "insync" = GUI mirror (like Drive for Desktop) | "rclone" = free CLI
+GDRIVE_TOOL="rclone"            # "rclone" = free CLI (default) | "insync" = paid GUI mirror
 PROJECTS_DIR="$HOME/projects"
 REPOS_MODE="auto-recent"        # auto-recent | auto-all | file   (see repos.txt)
 REPOS_DAYS=120                  # for auto-recent: how far back counts as "active"
@@ -121,6 +121,15 @@ have google-chrome || {
   curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
   echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
   sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
+}
+
+log "Secret-blocking pre-commit hook (global)"
+mkdir -p "$HOME/.githooks"
+[ -f "$SCRIPT_DIR/githooks/pre-commit" ] && {
+  cp "$SCRIPT_DIR/githooks/pre-commit" "$HOME/.githooks/pre-commit"
+  chmod +x "$HOME/.githooks/pre-commit"
+  git config --global core.hooksPath "$HOME/.githooks"
+  echo "  installed: refuses commits containing .env files, private keys or live API keys"
 }
 
 log "Git config + SSH key"

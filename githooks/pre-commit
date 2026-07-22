@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Pre-commit hook: refuse to commit anything that looks like a live credential.
+# Installed by setup.sh to ~/.githooks/pre-commit (global core.hooksPath).
+# Bypass ONLY if you are certain: git commit --no-verify
+set -uo pipefail
+
+PATTERNS='(sk-ant-[A-Za-z0-9_-]{20}|sk-proj-[A-Za-z0-9_-]{20}|ntn_[A-Za-z0-9]{20}|pplx-[A-Za-z0-9]{20}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[0-9A-Za-z-]{10}|glpat-[A-Za-z0-9_-]{20}|sk_live_[0-9a-zA-Z]{20}|rk_live_[0-9a-zA-Z]{20}|btl_[A-Za-z0-9]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+
+RED=$'\033[31m'; YEL=$'\033[33m'; OFF=$'\033[0m'
+FAIL=0
+
+# 1. block secret-bearing files by name, even if the content scan misses them
+while IFS= read -r f; do
+  case "$f" in
+    *.env|*.env.*|.env|.env.*)
+      case "$f" in *.example|*.sample|*.template) continue ;; esac
+      echo "${RED}BLOCKED${OFF} $f — .env files must never be committed"; FAIL=1 ;;
+    */id_rsa|*/id_ed25519|*/id_ecdsa|*.pem|*.p12|*.keystore|*credentials.json|*/mcp.json|*/.mcp.json)
+      echo "${RED}BLOCKED${OFF} $f — this file class commonly carries live keys"; FAIL=1 ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+# 2. scan the staged CONTENT, not the working tree
+while IFS= read -r f; do
+  git show ":$f" 2>/dev/null | grep -nEq "$PATTERNS" || continue
+  echo "${RED}BLOCKED${OFF} $f — contains something matching a live credential pattern:"
+  git show ":$f" 2>/dev/null | grep -nEo "$PATTERNS" | head -3 | cut -c1-28 | sed 's/^/         /'
+  FAIL=1
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+if [ "$FAIL" != "0" ]; then
+  cat <<EOF
+
+${YEL}Commit refused.${OFF}
+Deleting a secret in a later commit does NOT remove it — git history keeps every
+blob forever, and on a public repo it stays readable. Fix it now, while it is free:
+
+  git restore --staged <file>     # unstage it
+  echo '<file>' >> .gitignore     # keep it out for good
+
+If this is genuinely a false positive:  git commit --no-verify
+EOF
+  exit 1
+fi
+exit 0
