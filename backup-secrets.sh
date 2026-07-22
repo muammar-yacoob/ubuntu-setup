@@ -15,21 +15,41 @@ OUT="$HOME/secrets-backup-$(date +%Y%m%d).tar.gz.gpg"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
 echo "Collecting project .env files..."
-if [ -d "$HOME/projects" ]; then
-  ( cd "$HOME/projects"
-    find . -name ".env*" -type f -not -path '*/node_modules/*' -not -path '*/.next/*' | while read -r f; do
-      mkdir -p "$TMP/env/$(dirname "$f")"; cp "$f" "$TMP/env/$f"
-    done )
-fi
+# Sweep the whole home directory, not just ~/projects — repos cloned elsewhere
+# hold real .env files too, and they are the ones nobody remembers.
+( cd "$HOME"
+  find . -name ".env*" -type f \
+    -not -path '*/node_modules/*' -not -path '*/.next/*' \
+    -not -path './.cache/*' -not -path './.npm/*' -not -path './.claude/plugins/*' | while read -r f; do
+    mkdir -p "$TMP/env/$(dirname "$f")"; cp "$f" "$TMP/env/$f"
+  done )
 
 echo "Collecting token/config files..."
 for f in ~/.npmrc ~/.config/gh/hosts.yml ~/.git-credentials ~/.aws/credentials \
          ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa ~/.ssh/id_rsa.pub \
-         ~/.claude.json ~/.claude/.credentials.json ~/.docker/config.json ~/.gitconfig ~/.config/fish/secrets.fish; do
+         ~/.claude.json ~/.claude/.credentials.json ~/.docker/config.json ~/.gitconfig ~/.config/fish/secrets.fish \
+         ~/.config/rclone/rclone.conf; do
   if [ -e "$f" ]; then
     rel="${f#$HOME/}"; mkdir -p "$TMP/home/$(dirname "$rel")"; cp "$f" "$TMP/home/$rel"
   fi
 done
+
+# Credential files that are not .env and not on the list above. OAuth client
+# secrets and service-account keys sit loose in $HOME with ordinary .json names,
+# so a fixed list misses them: gcp-oauth.keys.json was found on the old machine
+# only because a final sweep asked what was left over.
+echo "Collecting loose credential JSON in \$HOME..."
+shopt -s nullglob
+seen=""
+for f in "$HOME"/*oauth*.json "$HOME"/*service-account*.json "$HOME"/*credentials*.json "$HOME"/*.keys.json; do
+  [ -f "$f" ] || continue
+  b="$(basename "$f")"
+  case " $seen " in *" $b "*) continue;; esac   # globs overlap; do not report twice
+  seen="$seen $b"
+  mkdir -p "$TMP/home"; cp "$f" "$TMP/home/$b"
+  echo "   + $b"
+done
+shopt -u nullglob
 
 echo "Encrypting (you'll be asked for a passphrase — REMEMBER IT)..."
 # Write the tarball to a file FIRST. Piping tar into gpg means that if gpg ever
@@ -52,7 +72,8 @@ fi
 echo
 echo "Verifying the bundle actually opens (enter the SAME passphrase again)..."
 COUNT=$(gpg -d "$OUT" 2>/dev/null | tar -tzf - 2>/dev/null | grep -c '\.env' || echo 0)
-EXPECT=$(find "$HOME/projects" -name '.env*' -type f -not -path '*/node_modules/*' -not -path '*/.next/*' 2>/dev/null | wc -l)
+EXPECT=$(find "$HOME" -name '.env*' -type f -not -path '*/node_modules/*' -not -path '*/.next/*' \
+  -not -path "$HOME/.cache/*" -not -path "$HOME/.npm/*" -not -path "$HOME/.claude/plugins/*" 2>/dev/null | wc -l)
 echo "   .env files in backup: $COUNT   (expected $EXPECT)"
 if [ "$COUNT" -eq 0 ]; then
   echo "   !! VERIFICATION FAILED - the bundle did not decrypt. Do NOT rely on it."
