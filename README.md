@@ -83,6 +83,24 @@ that number is the one you expect.
 Reboot, then log out and back in once so fish and the docker group take effect.
 Set your terminal font to a **Nerd Font** or the prompt renders as boxes.
 
+### Bringing your Claude Code conversations across
+
+Claude Code transcripts are **local files**. They do not sync with your account, so an
+in-progress conversation stays on the old disk unless you carry it over. Copy
+`~/.claude/projects` off the old machine (it went to Google Drive in this kit's case),
+then:
+
+```bash
+bash restore-sessions.sh ~/gdrive/claude-sessions-YYYYMMDD
+claude --resume        # run from $HOME; pick the conversation from the list
+```
+
+Each conversation lives in a folder named after the directory it ran in, with every
+non-alphanumeric character turned into a dash — so a chat from `C:\Users\you` sits in
+`C--Users-you`, which Ubuntu will never look at. `restore-sessions.sh` renames those to
+their Linux equivalents, keeps sub-agent transcripts nested, and never overwrites a
+conversation already on the machine.
+
 ---
 
 ## What `setup.sh` installs
@@ -147,6 +165,7 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 | `backup-secrets.sh` | **old machine** — encrypt all `.env` + tokens into one `.gpg` |
 | `setup.sh` | **new machine** — the installer |
 | `restore-secrets.sh` | **new machine** — put `.env` files back (pass ONE file, no wildcard) |
+| `restore-sessions.sh` | **new machine** — bring Claude Code conversations across and rename their folders |
 | `doctor.sh` | **new machine** — verify what installed |
 | `config.fish`, `starship.toml` | shell + prompt config |
 | `repos.txt` | optional explicit repo list |
@@ -168,6 +187,7 @@ Each of these cost real time before it was fixed:
 - **Vendor apt repos lagging a new LTS codename** — falls back to the previous LTS suite.
 - **`wsl` command not found** — you're already inside WSL. Windows interop is off.
 - **`sudo mount` hanging** — mounting a Windows drive inside WSL needs an interactive sudo prompt; do the copy from Windows instead.
+- **Claude Code conversations vanishing on the new machine** — transcripts are local `.jsonl` files, not account-synced, and their folder is named after the old working directory. Copying them across is not enough; the folder has to be renamed or `--resume` shows an empty list. `restore-sessions.sh` does both.
 - **`rclone config` asking more than you expected** — the interview includes `service_account_file`, an advanced-config question and a Team Drive question that short guides tend to omit. Full table above, or skip it entirely with `rclone config create gdrive drive scope=drive`.
 
 ---
