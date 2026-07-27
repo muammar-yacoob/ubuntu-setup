@@ -32,14 +32,14 @@ log "Core dev packages"
 sudo apt-get install -y \
   build-essential git curl wget unzip zip ca-certificates gnupg lsb-release \
   software-properties-common apt-transport-https \
-  ripgrep fd-find fzf bat eza jq htop btop tree ncdu neofetch \
+  ripgrep fd-find fzf bat eza jq htop btop tree ncdu fastfetch \
   python3 python3-pip python3-venv fonts-firacode
 # ubuntu renames these binaries — add friendly symlinks
 have batcat && ! have bat && sudo ln -sf "$(command -v batcat)" /usr/local/bin/bat || true
 have fdfind && ! have fd && sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd || true
 
 log "Extra CLI tools (from your WSL)"
-sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl neofetch
+sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl fastfetch
 
 log "Radeon 780M video accel (hw encode/decode for ffmpeg) + Nerd Font"
 sudo apt-get install -y mesa-va-drivers mesa-vdpau-drivers vainfo || true
