@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Captures hero + pricing shots for all 5 SparkGames products in one run.
+set -e
+OUT=~/Pictures/Screenshots/store-ready
+mkdir -p "$OUT"
+
+declare -A SITES=(
+  [bottled]=https://bottled.email
+  [sellular]=https://sellular.online
+  [viralcat]=https://viral-cat.com
+  [sparkpay]=https://sparkpay.dev
+)
+
+for name in "${!SITES[@]}"; do
+  screenshot "${SITES[$name]}" "$OUT/$name-hero.png"
+  screenshot "${SITES[$name]}" "$OUT/$name-full.png" --full
+done
+
+echo "All shots saved to $OUT"

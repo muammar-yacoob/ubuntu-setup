@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ocrclip - wait for a new image to land on the clipboard, OCR it, and replace
+# the clipboard with the extracted text.
+#
+# Frog's own --extract_to_clipboard leaves the raw PNG on the clipboard on
+# GNOME 50/Wayland, so we drive GNOME's native screenshot UI instead and use
+# the tesseract that ships inside Frog's flatpak to do the recognition.
+set -uo pipefail
+
+TIMEOUT=${1:-90}
+FLATPAK_ID=com.github.tenderowl.frog
+
+ocr() {
+    flatpak run --command=tesseract \
+        --env=TESSDATA_PREFIX=/var/data/tessdata \
+        "$FLATPAK_ID" - - 2>/dev/null
+}
+
+clip_sig() {
+    timeout 3 wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1
+}
+
+before=$(clip_sig)
+deadline=$((SECONDS + TIMEOUT))
+
+while [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 0.3
+    current=$(clip_sig)
+    [ "$current" = "$before" ] && continue
+
+    text=$(timeout 60 wl-paste --type image/png 2>/dev/null | ocr)
+    # strip trailing blank lines tesseract likes to add
+    text=$(printf '%s' "$text" | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
+
+    if [ -n "${text//[[:space:]]/}" ]; then
+        printf '%s' "$text" | wl-copy
+        notify-send -i edit-copy "OCR — text copied" "$(printf '%s' "$text" | head -c 160)"
+    else
+        notify-send -i dialog-warning "OCR" "No text found in that region"
+    fi
+    exit 0
+done
+
+notify-send -i dialog-warning "OCR" "Timed out waiting for a capture"
+exit 1

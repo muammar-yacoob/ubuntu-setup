@@ -1,0 +1,16 @@
+bare
+core20
+core22
+core24
+cups
+desktop-security-center
+dotnet-sdk
+firefox
+firmware-updater
+gnome-46-2404
+gtk-common-themes
+mesa-2404
+prompting-client
+snapd
+snapd-desktop-integration
+snap-store

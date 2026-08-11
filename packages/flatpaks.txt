@@ -1,0 +1,6 @@
+com.bitwarden.desktop
+com.github.tenderowl.frog
+com.obsproject.Studio
+io.github.seadve.Kooha
+org.mozilla.thunderbird_esr
+org.onlyoffice.desktopeditors

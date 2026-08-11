@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.quickcap"
+          path="/org/gnome/shell/extensions/quickcap/">
+    <key name="open-menu" type="as">
+      <default><![CDATA[['<Super>s']]]></default>
+      <summary>Open the QuickCap menu</summary>
+    </key>
+  </schema>
+</schemalist>

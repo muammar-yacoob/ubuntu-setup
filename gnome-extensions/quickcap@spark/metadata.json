@@ -1,0 +1,9 @@
+{
+  "uuid": "quickcap@spark",
+  "name": "QuickCap",
+  "description": "One hotkey (Super+S) for screenshot, OCR and GIF capture.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.quickcap",
+  "gettext-domain": "quickcap",
+  "version": 1
+}
