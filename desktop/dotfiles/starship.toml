@@ -1,0 +1,35 @@
+# ~/.config/starship.toml  —  clean, fast dev prompt
+add_newline = true
+format = "$directory$git_branch$git_status$nodejs$python$docker_context$cmd_duration$character"
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+
+[directory]
+truncation_length = 3
+style = "bold cyan"
+read_only = " "
+
+[git_branch]
+symbol = " "
+style = "bold purple"
+
+[git_status]
+style = "bold yellow"
+
+[nodejs]
+symbol = " "
+style = "bold green"
+
+[python]
+symbol = " "
+style = "bold yellow"
+
+[docker_context]
+symbol = " "
+style = "bold blue"
+
+[cmd_duration]
+min_time = 2000
+format = "took [$duration](bold yellow) "
