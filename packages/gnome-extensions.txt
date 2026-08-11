@@ -1,0 +1,4 @@
+# enabled:
+['gsconnect@andyholmes.github.io', 'quickcap@spark']
+# installed locally:
+quickcap@spark

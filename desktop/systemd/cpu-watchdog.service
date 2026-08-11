@@ -1,0 +1,6 @@
+[Unit]
+Description=CPU watchdog: notify on runaway processes, kill orphaned dev servers
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/cpu-watchdog.sh
