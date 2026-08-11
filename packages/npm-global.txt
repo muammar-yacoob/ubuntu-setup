@@ -1,0 +1,13 @@
+@anthropic-ai/claude-code
+chrome-devtools-mcp
+corepack
+@google/gemini-cli
+neonctl
+ngrok
+npm
+@playwright/mcp
+pm2
+stripe
+task-master-ai
+@upstash/qstash-cli
+vercel

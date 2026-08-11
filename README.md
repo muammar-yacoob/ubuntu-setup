@@ -15,9 +15,11 @@ This kit is built around that problem.
 
 | Phase | Where | Script |
 |---|---|---|
+| 0. Snapshot your desktop settings | old machine | `capture.sh` |
 | 1. Prove you're safe to wipe | old machine | `preflight.sh` |
 | 2. Rebuild the machine | new Ubuntu | `setup.sh` |
-| 3. Confirm what landed | new Ubuntu | `doctor.sh` |
+| 3. Put the settings back | new Ubuntu | `restore-desktop.sh` |
+| 4. Confirm what landed | new Ubuntu | `doctor.sh` |
 
 ---
 
@@ -141,6 +143,77 @@ git@github.com:you/Cleaner.git    KLean
 
 ---
 
+## Desktop settings (`capture.sh` ↔ `restore-desktop.sh`)
+
+`setup.sh` installs software. These two carry the **settings** — keybindings, theme,
+the whole screenshot stack, autostart entries, user timers, and the hand-written
+scripts in `~/bin` that belong to no repo and would otherwise die with the disk.
+
+```bash
+bash capture.sh          # dump this machine's state into the repo
+git commit -am "sync settings" && git push
+```
+
+Run it on the old machine before wiping, and again whenever you change a setting worth
+keeping. On the new machine, after `setup.sh`:
+
+```bash
+bash restore-desktop.sh
+```
+
+It installs the scripts, drops the shell extensions in and compiles their gschemas,
+restores autostart + systemd user timers, installs the flatpaks, then `dconf load`s the
+settings **last** — so `enabled-extensions` resolves to extensions that already exist.
+Log out and back in afterwards.
+
+**The dconf dump is filtered before it is committed.** A raw `dconf dump /` carries
+gsconnect's device certificates, Evolution's cached calendar bodies, per-app notification
+grants and file-chooser history. `capture.sh` drops all of it; what lands in
+`desktop/dconf.ini` is settings only.
+
+`packages/*.txt` are inventories — apt-manual, snaps, flatpaks, npm globals, extensions.
+Neither script installs from `apt-manual.txt` blindly; it is there to diff against.
+`desktop/dotfiles/` is a snapshot of the live `config.fish` for the same reason — the
+`config.fish` at the repo root stays the curated installer input, and drift shows up as:
+
+```bash
+diff desktop/dotfiles/config.fish config.fish
+```
+
+### The screenshot stack
+
+| Key | Does |
+|---|---|
+| `Super`+`S` | **QuickCap** menu → Screenshot (S) · OCR (O) · GIF (G) |
+| `Print` | GNOME's native region/window screenshot UI |
+| `Alt`+`Print` | screenshot the focused window |
+| `Ctrl`+`Shift`+`Alt`+`R` | screen recorder |
+| `Super`+`V` | CopyQ clipboard history |
+
+QuickCap (`gnome-extensions/quickcap@spark/`) is a GNOME 50 shell extension written for
+this machine, so this repo is the only copy of it. Two things it works around:
+
+- It calls `Main.screenshotUI.open()` **in-process** rather than going through the
+  portal, which is what avoids a permission prompt on every capture.
+- OCR chains through `bin/ocrclip`, which watches the clipboard for a new image and
+  pipes it to the `tesseract` inside Frog's flatpak. Frog's own
+  `--extract_to_clipboard` leaves the raw PNG on the clipboard under Wayland, so
+  driving Frog directly does not work.
+
+GIF capture hands off to Kooha. Both flatpaks are in `packages/flatpaks.txt`, so
+`restore-desktop.sh` installs them before the keybindings start pointing at them.
+
+`bin/screenshot` + `bin/screenshot.js` are unrelated to any of that — that pair is a
+Playwright web-page screenshotter for store assets, and `bin/screenshot-all` shoots every
+product site in one run. They need `cd ~/scripts && npm i playwright` first.
+
+> Two dead custom keybindings survive in the dump: `custom0` (Frog OCR, `Super`+`Shift`+`T`)
+> and `custom2` (Kooha, `Super`+`Shift`+`G`) are defined but missing from the active
+> `custom-keybindings` list, so GNOME ignores them — QuickCap replaced both. Delete them
+> from `desktop/dconf.ini` if you want them gone for good.
+
+---
+
 ## Keeping cloud storage clean
 
 The one rule that fixes this permanently:
@@ -163,11 +236,17 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 |---|---|
 | `preflight.sh` | **old machine** — read-only GO/NO-GO audit before wiping |
 | `backup-secrets.sh` | **old machine** — encrypt all `.env` + tokens into one `.gpg` |
+| `capture.sh` | **old machine** — dump desktop settings, extensions, scripts into this repo |
 | `setup.sh` | **new machine** — the installer |
 | `restore-secrets.sh` | **new machine** — put `.env` files back (pass ONE file, no wildcard) |
 | `restore-sessions.sh` | **new machine** — bring Claude Code conversations across and rename their folders |
+| `restore-desktop.sh` | **new machine** — replay the captured settings (run after `setup.sh`) |
 | `doctor.sh` | **new machine** — verify what installed |
 | `config.fish`, `starship.toml` | shell + prompt config |
+| `desktop/` | captured dconf, autostart entries, systemd user units, dotfile snapshot |
+| `gnome-extensions/` | vendored shell extensions — QuickCap lives nowhere else |
+| `bin/` | hand-written scripts from `~/bin`, `~/.local/bin`, `~/scripts` |
+| `packages/` | inventories: apt-manual, snaps, flatpaks, npm globals, extensions |
 | `repos.txt` | optional explicit repo list |
 | `drive-sync-excludes.txt` | ignore patterns for rclone / Insync |
 | `githooks/pre-commit` | blocks commits containing secrets; installed globally by `setup.sh` |
@@ -178,6 +257,8 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 
 Each of these cost real time before it was fixed:
 
+- **`dconf dump /` is not safe to commit** — it carries gsconnect's device certificates, Evolution's cached calendar bodies, per-app notification grants and file-chooser history alongside the settings you actually want. `capture.sh` filters those paths out before writing `desktop/dconf.ini`.
+- **A restored shell extension that refuses to enable** — extensions ship their settings schema as XML, but GNOME reads the compiled `gschemas.compiled`. Copying the folder across is not enough; `restore-desktop.sh` runs `glib-compile-schemas` on each one. It also loads dconf *last*, because `enabled-extensions` naming an extension that isn't on disk yet is silently dropped.
 - **gpg "Inappropriate ioctl for device"** — no TTY for the passphrase prompt. **Both** `backup-secrets.sh` and `restore-secrets.sh` export `GPG_TTY`, launch the agent, and fall back to loopback pinentry. (The restore script was missed the first time round and would have failed identically on the new machine.)
 - **A wildcard restoring the WRONG backup** — `secrets-backup-*.tar.gz.gpg` expands alphabetically, so with more than one backup present `$1` is the *oldest*. That restores stale secrets silently, with no error. `restore-secrets.sh` now refuses to run with more than one argument, and aborts if nothing decrypted rather than reporting success on an empty archive.
 - **Backups that look fine but aren't** — the tarball is written to a file before encrypting, never piped into gpg's stdin, and the script then decrypts its own output and counts the files before reporting success.
