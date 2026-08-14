@@ -180,6 +180,26 @@ Neither script installs from `apt-manual.txt` blindly; it is there to diff again
 diff desktop/dotfiles/config.fish config.fish
 ```
 
+`desktop/qt/` is the exception — it *is* applied. See below.
+
+### Dark theme for KDE apps on GNOME
+
+Kirigami apps — `kdeconnect-sms` above all — ignore the GTK palette and render
+bright white on a fully dark GNOME. Setting `QT_QPA_PLATFORMTHEME=gtk3` alone does
+not fix it: the QtQuick side never reads that palette. Two files do:
+
+| File | Job |
+|---|---|
+| `~/.config/kdeglobals` | the BreezeDark colours themselves |
+| `~/.config/environment.d/qt-theme.conf` | `QT_QUICK_CONTROLS_STYLE=org.kde.desktop`, the style that reads them |
+
+`restore-desktop.sh` installs both from `desktop/qt/`. Takes effect at next login;
+to test in the current session:
+
+```bash
+QT_QUICK_CONTROLS_STYLE=org.kde.desktop kdeconnect-sms
+```
+
 ### The screenshot stack
 
 | Key | Does |

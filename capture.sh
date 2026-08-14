@@ -10,7 +10,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 log(){ printf "\n\033[1;36m▶ %s\033[0m\n" "$1"; }
 
-mkdir -p "$REPO"/{desktop/autostart,desktop/systemd,desktop/dotfiles,gnome-extensions,bin,packages}
+mkdir -p "$REPO"/{desktop/autostart,desktop/systemd,desktop/dotfiles,desktop/qt,gnome-extensions,bin,packages}
 
 # ── GNOME / dconf ───────────────────────────────────────────
 # Everything except per-machine noise and anything with a secret or personal
@@ -49,6 +49,14 @@ rm -f "$REPO"/desktop/autostart/*.desktop
 cp -f "$HOME/.config/autostart/"*.desktop "$REPO/desktop/autostart/" 2>/dev/null || true
 rm -f "$REPO"/desktop/systemd/*.service "$REPO"/desktop/systemd/*.timer
 cp -f "$HOME/.config/systemd/user/"*.{service,timer} "$REPO/desktop/systemd/" 2>/dev/null || true
+
+# ── Qt/KDE app theming ──────────────────────────────────────
+# Kirigami apps (kdeconnect-sms) ignore the GTK palette and default to a light
+# theme. kdeglobals supplies the colours; qt-theme.conf selects the style that
+# reads them. Unlike desktop/dotfiles/, these ARE applied by restore-desktop.sh.
+log "Qt theme (dark Kirigami/KDE apps)"
+cp -f "$HOME/.config/kdeglobals" "$REPO/desktop/qt/kdeglobals" 2>/dev/null || true
+cp -f "$HOME/.config/environment.d/qt-theme.conf" "$REPO/desktop/qt/qt-theme.conf" 2>/dev/null || true
 
 # ── dotfiles (snapshot only) ────────────────────────────────
 # NOT written over the repo's config.fish / starship.toml. Those are curated

@@ -49,6 +49,16 @@ for ext in "$REPO"/gnome-extensions/*; do
   echo "  installed $name"
 done
 
+# ── Qt/KDE app theming ──────────────────────────────────────
+# Kirigami apps (kdeconnect-sms) ignore the GTK palette and render light even
+# on a dark GNOME. kdeglobals carries the BreezeDark colours; qt-theme.conf
+# points QtQuick Controls at the style that actually reads them.
+# Takes effect at next login (environment.d is read by the systemd user manager).
+log "Qt theme (dark Kirigami/KDE apps)"
+mkdir -p "$HOME/.config/environment.d"
+cp -f "$REPO/desktop/qt/kdeglobals"     "$HOME/.config/kdeglobals"                     2>/dev/null || true
+cp -f "$REPO/desktop/qt/qt-theme.conf"  "$HOME/.config/environment.d/qt-theme.conf"    2>/dev/null || true
+
 # ── autostart + user timers ─────────────────────────────────
 log "Autostart entries + systemd user units"
 mkdir -p "$HOME/.config/autostart" "$HOME/.config/systemd/user"
