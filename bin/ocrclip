@@ -10,10 +10,33 @@ set -uo pipefail
 TIMEOUT=${1:-90}
 FLATPAK_ID=com.github.tenderowl.frog
 
+# Prefer the system tesseract (has eng+osd); fall back to the one inside Frog's
+# flatpak. Frog ships its traineddata in /app/share/appdata, NOT /app/share/tessdata
+# -- the old path made tesseract load zero languages and return nothing at all.
+raw_ocr() {
+    local img="$1" psm="$2"
+    if command -v tesseract >/dev/null 2>&1; then
+        tesseract "$img" - --psm "$psm" 2>/dev/null
+    else
+        flatpak run --command=tesseract \
+            --env=TESSDATA_PREFIX=/app/share/appdata \
+            "$FLATPAK_ID" "$img" - --psm "$psm" 2>/dev/null
+    fi
+}
+
+# Screen regions are small; tesseract is far more accurate on an upscaled,
+# greyscaled copy. Try a uniform-block pass first, then auto page segmentation.
 ocr() {
-    flatpak run --command=tesseract \
-        --env=TESSDATA_PREFIX=/var/data/tessdata \
-        "$FLATPAK_ID" - - 2>/dev/null
+    local tmp big out
+    tmp="$(mktemp --suffix=.png)"; big="$(mktemp --suffix=.png)"
+    cat > "$tmp"
+    magick "$tmp" -colorspace Gray -resize 300% -sharpen 0x1 "$big" 2>/dev/null || cp "$tmp" "$big"
+    for psm in 6 3; do
+        out="$(raw_ocr "$big" "$psm")"
+        [ -n "${out//[[:space:]]/}" ] && break
+    done
+    rm -f "$tmp" "$big"
+    printf '%s' "$out"
 }
 
 clip_sig() {
