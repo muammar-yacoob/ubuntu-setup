@@ -15,6 +15,7 @@ bc
 bluez
 bluez-cups
 brltty
+btop
 build-essential
 ca-certificates
 chromium-browser
@@ -43,6 +44,7 @@ dracut
 efibootmgr
 eza
 fastfetch
+fd-find
 ffmpeg
 findutils
 firefox
@@ -83,12 +85,14 @@ gnome-remote-desktop
 gnome-session-canberra
 gnome-settings-daemon
 gnome-shell
+gnome-shell-extension-gpaste
 gnome-shell-extension-gsconnect
 gnome-shell-ubuntu-extensions
 gnome-software-plugin-flatpak
 gnome-text-editor
 gnupg
 google-chrome-stable
+gpaste-2
 gpg-agent
 grep
 grub-efi-amd64
@@ -120,6 +124,7 @@ init
 inputattach
 insync
 iw
+jq
 kdeconnect
 kdump-tools
 language-pack-en
@@ -158,6 +163,7 @@ mesa-libgallium
 mpv
 nautilus
 nautilus-sendto
+ncdu
 ncurses-base
 ncurses-bin
 network-manager
@@ -166,6 +172,7 @@ network-manager-openvpn-gnome
 network-manager-pptp-gnome
 nodejs
 npm
+obs-studio
 openjdk-17-jdk
 openprinting-ppds
 orca
@@ -192,6 +199,7 @@ python3-venv
 rclone
 resources
 rfkill
+ripgrep
 screen
 seahorse
 shim-signed
@@ -204,9 +212,11 @@ spice-vdagent
 sysprof
 systemd-oomd
 tesseract-ocr
+tesseract-ocr-eng
 tmux
 tree
 ttyd
+ubuntu-desktop-minimal
 ubuntu-docs
 ubuntu-drivers-common
 ubuntu-insights
@@ -217,6 +227,7 @@ ubuntu-session
 ubuntu-settings
 ubuntu-standard
 ubuntu-wallpapers
+unzip
 update-manager
 update-notifier
 vainfo
