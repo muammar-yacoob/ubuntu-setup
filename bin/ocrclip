@@ -4,44 +4,120 @@
 #
 # Frog's own --extract_to_clipboard leaves the raw PNG on the clipboard on
 # GNOME 50/Wayland, so we drive GNOME's native screenshot UI instead and use
-# the tesseract that ships inside Frog's flatpak to do the recognition.
+# tesseract to do the recognition.
+#
+#   ocrclip                 watch the clipboard (what QuickCap calls)
+#   ocrclip --timeout 30    ...with a different deadline
+#   ocrclip --file shot.png OCR one file, print to stdout, touch nothing else
 set -uo pipefail
 
-TIMEOUT=${1:-90}
+TIMEOUT=90
+FILE=
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --timeout) TIMEOUT="$2"; shift 2 ;;
+    --file)    FILE="$2"; shift 2 ;;
+    [0-9]*)    TIMEOUT="$1"; shift ;;   # legacy: bare timeout argument
+    *)         echo "usage: ocrclip [--timeout N] [--file PATH]" >&2; exit 2 ;;
+    esac
+done
+
 FLATPAK_ID=com.github.tenderowl.frog
 
 # Prefer the system tesseract (has eng+osd); fall back to the one inside Frog's
 # flatpak. Frog ships its traineddata in /app/share/appdata, NOT /app/share/tessdata
 # -- the old path made tesseract load zero languages and return nothing at all.
-raw_ocr() {
-    local img="$1" psm="$2"
+tess() {
     if command -v tesseract >/dev/null 2>&1; then
-        tesseract "$img" - --psm "$psm" 2>/dev/null
+        tesseract "$@" 2>/dev/null
     else
         flatpak run --command=tesseract \
             --env=TESSDATA_PREFIX=/app/share/appdata \
-            "$FLATPAK_ID" "$img" - --psm "$psm" 2>/dev/null
+            "$FLATPAK_ID" "$@" 2>/dev/null
     fi
 }
 
-# Screen regions are small; tesseract is far more accurate on an upscaled,
-# greyscaled copy. Try a uniform-block pass first, then auto page segmentation.
-ocr() {
-    local tmp big out
-    tmp="$(mktemp --suffix=.png)"; big="$(mktemp --suffix=.png)"
-    cat > "$tmp"
-    magick "$tmp" -colorspace Gray -resize 300% -sharpen 0x1 "$big" 2>/dev/null || cp "$tmp" "$big"
-    for psm in 6 3; do
-        out="$(raw_ocr "$big" "$psm")"
-        [ -n "${out//[[:space:]]/}" ] && break
-    done
-    rm -f "$tmp" "$big"
-    printf '%s' "$out"
+# Small regions are the common case and tesseract needs roughly 30px of cap
+# height to work, so scale toward ~1600px wide. A fixed 300% was far too little
+# for a photo crop: a 98px-wide number plate came back as "9SAH" instead of
+# "L59 SAH". Large captures are left alone rather than blown up pointlessly.
+prep() {
+    local src=$1 dst=$2 w f
+    w=$(magick identify -format '%w' "$src" 2>/dev/null) || w=0
+    f=1600
+    [ "$w" -gt 0 ] && f=$(( 1600 * 100 / w ))
+    [ "$f" -lt 100 ] && f=100
+    [ "$f" -gt 800 ] && f=800
+    magick "$src" -background white -alpha remove -alpha off \
+        -colorspace Gray -filter Lanczos -resize "${f}%" -unsharp 0x2 "$dst" \
+        2>/dev/null || cp "$src" "$dst"
 }
 
-clip_sig() {
-    timeout 3 wl-paste --type image/png 2>/dev/null | sha256sum | cut -d' ' -f1
+# Length-weighted mean confidence for one page-segmentation mode. Weighting by
+# length stops a confident two-letter fragment outscoring a whole line.
+conf() {
+    local img=$1 psm=$2 base out
+    base=$(mktemp -u "${TMPDIR:-/tmp}/ocrclip.XXXXXX")
+    tess "$img" "$base" --psm "$psm" tsv >/dev/null || { echo 0; return; }
+    out=$(awk -F'\t' '
+        NR > 1 && $12 !~ /^[[:space:]]*$/ {
+            c = $11 + 0; if (c < 0) c = 0
+            l = length($12); s += c * l; n += l
+        }
+        END { printf "%d\n", (n ? s / n : 0) }' "$base.tsv" 2>/dev/null)
+    rm -f "$base.tsv"
+    echo "${out:-0}"
 }
+
+# psm 11 (sparse text) is the only mode that reads text scattered across a
+# photo, but it loses reading order on anything laid out in lines, so it has to
+# win by a clear margin before we trust it over the layout-aware modes.
+SPARSE_MARGIN=15
+
+ocr() {
+    local src=$1 img best=0 bestpsm=6 sparse c
+    img=$(mktemp --suffix=.png)
+    prep "$src" "$img"
+
+    for psm in 3 4 6; do
+        c=$(conf "$img" "$psm")
+        [ "$c" -gt "$best" ] && { best=$c; bestpsm=$psm; }
+    done
+    sparse=$(conf "$img" 11)
+    [ "$sparse" -gt "$(( best + SPARSE_MARGIN ))" ] && bestpsm=11
+
+    # Re-run the winner as plain text so line breaks survive.
+    tess "$img" - --psm "$bestpsm" | sed -e 's/[[:space:]]*$//' -e '/./,$!d'
+    rm -f "$img"
+}
+
+# --- one-shot file mode ---------------------------------------------------
+if [ -n "$FILE" ]; then
+    [ -r "$FILE" ] || { echo "ocrclip: cannot read $FILE" >&2; exit 1; }
+    ocr "$FILE"
+    exit 0
+fi
+
+# --- clipboard watch mode -------------------------------------------------
+# Do not assume image/png: a browser or an X11 app may only offer jpeg.
+clip_type() {
+    local types
+    types=$(timeout 3 wl-paste --list-types 2>/dev/null) || return 1
+    for t in image/png image/jpeg image/jpg image/webp image/bmp image/tiff; do
+        grep -qxF "$t" <<<"$types" && { echo "$t"; return 0; }
+    done
+    grep -m1 '^image/' <<<"$types"
+}
+
+clip_image() {
+    local t
+    t=$(clip_type) || return 1
+    [ -n "$t" ] || return 1
+    timeout 10 wl-paste --type "$t" 2>/dev/null
+}
+
+clip_sig() { clip_image | sha256sum | cut -d' ' -f1; }
 
 before=$(clip_sig)
 deadline=$((SECONDS + TIMEOUT))
@@ -51,9 +127,10 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     current=$(clip_sig)
     [ "$current" = "$before" ] && continue
 
-    text=$(timeout 60 wl-paste --type image/png 2>/dev/null | ocr)
-    # strip trailing blank lines tesseract likes to add
-    text=$(printf '%s' "$text" | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
+    shot=$(mktemp --suffix=.img)
+    clip_image > "$shot"
+    text=$(ocr "$shot")
+    rm -f "$shot"
 
     if [ -n "${text//[[:space:]]/}" ]; then
         printf '%s' "$text" | wl-copy
