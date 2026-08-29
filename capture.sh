@@ -28,6 +28,10 @@ log "GNOME shell extensions"
 {
   echo "# enabled:"
   gsettings get org.gnome.shell enabled-extensions
+  # Worth recording: GSConnect must stay off or it fights kdeconnect-sms for
+  # the phone, and a capture that only lists "enabled" loses that.
+  echo "# disabled:"
+  gsettings get org.gnome.shell disabled-extensions
   echo "# installed locally:"
   ls -1 "$HOME/.local/share/gnome-shell/extensions" 2>/dev/null || true
 } > "$REPO/packages/gnome-extensions.txt"

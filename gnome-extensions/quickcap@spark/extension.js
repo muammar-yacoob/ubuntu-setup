@@ -205,6 +205,11 @@ export default class QuickCapExtension extends Extension {
         this._opening = true;
         try {
             await this._freeze();
+            if (!this._settings) {
+                // Disabled while the capture was in flight.
+                this._unfreeze();
+                return;
+            }
 
             const dialog = new CaptureMenu();
             this._dialog = dialog;

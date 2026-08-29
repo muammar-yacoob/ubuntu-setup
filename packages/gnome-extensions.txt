@@ -1,4 +1,6 @@
 # enabled:
-['gsconnect@andyholmes.github.io', 'quickcap@spark']
+['quickcap@spark']
+# disabled (GSConnect must stay off — it fights kdeconnect-sms for the phone):
+['gsconnect@andyholmes.github.io']
 # installed locally:
 quickcap@spark
