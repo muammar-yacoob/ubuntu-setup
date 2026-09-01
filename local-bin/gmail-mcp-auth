@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Installs a freshly downloaded Google OAuth "Desktop app" client and re-authenticates
+# the Gmail Manager MCP. Run after downloading the JSON from Google Cloud Console.
+set -euo pipefail
+
+export PATH="/home/spark/.local/bin:$PATH"
+CONFIG_DIR="$HOME/.gmail-mcp"
+MCP_DIR="/home/spark/projects/GMail-Manager-MCP"
+
+# Newest client_secret_*.json Google dropped in Downloads, unless one is named.
+KEYS="${1:-$(ls -t "$HOME"/Downloads/client_secret_*.json 2>/dev/null | head -1 || true)}"
+if [ -z "$KEYS" ] || [ ! -f "$KEYS" ]; then
+    echo "No OAuth client file found. Download it from Google Cloud Console first," >&2
+    echo "or pass the path: gmail-mcp-auth /path/to/client_secret_xxx.json" >&2
+    exit 1
+fi
+
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if ('installed' in d or 'web' in d) else 1)" "$KEYS" \
+    || { echo "$KEYS is not a Google OAuth client file." >&2; exit 1; }
+
+mkdir -p "$CONFIG_DIR"; chmod 700 "$CONFIG_DIR"
+# Keep the previous client so a bad swap can be undone.
+[ -f "$CONFIG_DIR/gcp-oauth.keys.json" ] && cp "$CONFIG_DIR/gcp-oauth.keys.json" "$CONFIG_DIR/gcp-oauth.keys.prev.json"
+cp "$KEYS" "$CONFIG_DIR/gcp-oauth.keys.json"
+chmod 600 "$CONFIG_DIR/gcp-oauth.keys.json"
+
+# A token issued by the old client is dead weight and makes failures confusing.
+[ -f "$CONFIG_DIR/credentials.json" ] && mv "$CONFIG_DIR/credentials.json" "$CONFIG_DIR/credentials.stale.json"
+
+echo "Installed client: $(python3 -c "import json;d=json.load(open('$CONFIG_DIR/gcp-oauth.keys.json'));k=d.get('installed') or d['web'];print(k['client_id'][:24]+'...', k.get('project_id',''))")"
+echo "Opening Google consent. Approve all three scopes: Gmail, Calendar, Drive."
+GMAIL_AUTH_TIMEOUT_MS=600000 node "$MCP_DIR/dist/index.js" auth

@@ -1,0 +1,86 @@
+{
+  "env": {
+    "fish_features": "no-query-term"
+  },
+  "permissions": {
+    "allow": [
+      "mcp__discord",
+      "Read",
+      "Glob",
+      "Grep",
+      "Edit",
+      "Write",
+      "WebSearch",
+      "WebFetch",
+      "Bash(*)",
+      "mcp__Gmail",
+      "mcp__gmail-manager",
+      "mcp__spark-pay",
+      "mcp__terminal",
+      "mcp__Claude_Browser",
+      "mcp__701388cf-624d-4a83-bc32-97b38b84bee6",
+      "mcp__83118c7f-05fc-47bb-ac8d-ac080b9bbadc",
+      "mcp__claude-in-chrome",
+      "mcp__mcp-registry",
+      "mcp__scheduled-tasks",
+      "mcp__Brave",
+      "mcp__Context7",
+      "mcp__unity-mcp",
+      "mcp__plugin_desktop-commander_desktop-commander",
+      "mcp__ccd_session_mgmt",
+      "mcp__ccd_session",
+      "mcp__ccd_directory",
+      "mcp__visualize",
+      "mcp__playwright",
+      "Agent",
+      "SendMessage",
+      "Skill",
+      "ToolSearch",
+      "TodoWrite",
+      "Artifact",
+      "SendUserFile",
+      "ListAgents",
+      "AskUserQuestion",
+      "Monitor",
+      "TaskOutput"
+    ],
+    "deny": [
+      "Read(D:/Divorce/**)",
+      "Edit(D:/Divorce/**)",
+      "Write(D:/Divorce/**)",
+      "Read(**/Divorce/**)",
+      "Edit(**/Divorce/**)",
+      "Write(**/Divorce/**)",
+      "Edit(D:/Keys/**)",
+      "Write(D:/Keys/**)",
+      "Edit(**/Keys/**)",
+      "Write(**/Keys/**)",
+      "Bash(rm -rf *)",
+      "Bash(rm -r *)",
+      "Bash(sudo rm *)",
+      "Bash(sudo rm -rf *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(dd *)",
+      "Bash(mkfs*)",
+      "Bash(*mkfs*)",
+      "Bash(mkfs.*)",
+      "Bash(shutdown*)",
+      "Bash(reboot*)",
+      "Bash(*format *)"
+    ]
+  },
+  "workflowKeywordTriggerEnabled": false,
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/anthropics/claude-plugins-official.git"
+      }
+    }
+  },
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "agentPushNotifEnabled": true
+}

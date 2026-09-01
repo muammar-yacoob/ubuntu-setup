@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Multi-option screenshot / OCR menu for GNOME Wayland.
+export PATH="$HOME/.local/bin:$PATH"
+set -uo pipefail
+
+SHOTDIR="${HOME}/Pictures/Screenshots"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+notify() { notify-send -a "Snip" -i camera-photo "$1" "${2:-}"; }
+die()    { notify-send -a "Snip" -i dialog-error "Snip failed" "$1"; exit 1; }
+
+choice=$(zenity --list --title="Screenshot" --text="What do you want to do?" \
+    --column="Action" --column="Description" --hide-header=false \
+    --width=460 --height=340 \
+    "Region → Clipboard"   "Select an area, copy the image" \
+    "Region → OCR text"    "Select an area, copy its text" \
+    "Region → File"        "Select an area, save as PNG" \
+    "Screen → Clipboard"   "Whole screen, copy the image" \
+    "Screen → File"        "Whole screen, save as PNG" \
+    "Record GIF"           "Screen recording via Kooha" \
+    2>/dev/null) || exit 0
+[ -z "$choice" ] && exit 0
+
+if [ "$choice" = "Record GIF" ]; then
+    exec flatpak run io.github.seadve.Kooha
+fi
+
+case "$choice" in
+    Region*) INTERACTIVE="--interactive" ;;
+    *)       INTERACTIVE="" ;;
+esac
+
+shot="$TMP/shot.png"
+# shellcheck disable=SC2086
+portal-shot $INTERACTIVE "$shot" >/dev/null || exit 0   # non-zero = user cancelled
+
+case "$choice" in
+  *"OCR text")
+      ocr="$TMP/ocr.png"
+      # Upscale 3x + greyscale: markedly better accuracy on UI-sized text.
+      magick "$shot" -colorspace Gray -resample 300 -resize 300% "$ocr" 2>/dev/null || cp "$shot" "$ocr"
+      text=$(tesseract "$ocr" - --psm 6 2>/dev/null | sed -e 's/[[:space:]]*$//' -e '/^$/N;/\n$/D')
+      [ -z "${text//[[:space:]]/}" ] && die "No text found in that region."
+      printf '%s' "$text" | wl-copy
+      notify "Text copied" "$(printf '%s' "$text" | head -c 120)"
+      ;;
+  *"→ Clipboard")
+      wl-copy --type image/png < "$shot"
+      notify "Image copied to clipboard"
+      ;;
+  *"→ File")
+      mkdir -p "$SHOTDIR"
+      out="$SHOTDIR/Screenshot $(date '+%Y-%m-%d %H-%M-%S').png"
+      mv "$shot" "$out"
+      wl-copy --type image/png < "$out"
+      notify "Saved" "${out##*/} (also on clipboard)"
+      ;;
+esac

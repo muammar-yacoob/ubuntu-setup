@@ -1,0 +1,10 @@
+{
+  "claude-plugins-official": {
+    "source": {
+      "source": "git",
+      "url": "https://github.com/anthropics/claude-plugins-official.git"
+    },
+    "installLocation": "/home/spark/.claude/plugins/marketplaces/claude-plugins-official",
+    "lastUpdated": "2026-08-28T08:19:43.329Z"
+  }
+}

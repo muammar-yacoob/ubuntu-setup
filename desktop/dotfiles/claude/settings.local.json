@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__gmail-manager__search_emails",
+      "mcp__gmail-manager__list_drafts"
+    ]
+  }
+}

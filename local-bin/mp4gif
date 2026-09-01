@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# mp4gif - clip a video and convert it to a high-quality GIF.
+# Two-pass palettegen/paletteuse: far better colour than a naive one-pass convert.
+set -euo pipefail
+
+FPS=15
+WIDTH=640
+START=""
+DUR=""
+OUT=""
+
+usage() {
+    cat <<'EOF'
+Usage: mp4gif [options] <input> [output.gif]
+
+Options:
+  -s <time>   start offset (e.g. 3, 00:01:12.5)   default: start of file
+  -t <secs>   duration to clip                    default: whole file
+  -w <px>     output width, height auto           default: 640
+  -f <fps>    frames per second                   default: 15
+  -h          this help
+
+Examples:
+  mp4gif demo.mp4                       # whole file -> demo.gif
+  mp4gif -s 3 -t 5 demo.mp4             # 5s starting at 0:03
+  mp4gif -w 480 -f 12 demo.mp4 out.gif  # smaller and lighter
+EOF
+}
+
+while getopts ":s:t:w:f:h" opt; do
+    case $opt in
+        s) START=$OPTARG ;;
+        t) DUR=$OPTARG ;;
+        w) WIDTH=$OPTARG ;;
+        f) FPS=$OPTARG ;;
+        h) usage; exit 0 ;;
+        \?) echo "mp4gif: unknown option -$OPTARG" >&2; usage >&2; exit 2 ;;
+        :)  echo "mp4gif: -$OPTARG needs a value" >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+IN=$1
+[ -f "$IN" ] || { echo "mp4gif: no such file: $IN" >&2; exit 1; }
+OUT=${2:-"${IN%.*}.gif"}
+
+# -ss before -i seeks fast; both passes must use identical trim args
+CLIP=()
+[ -n "$START" ] && CLIP+=(-ss "$START")
+[ -n "$DUR" ] && CLIP+=(-t "$DUR")
+
+PALETTE=$(mktemp --suffix=.png)
+trap 'rm -f "$PALETTE"' EXIT
+
+FILTERS="fps=${FPS},scale=${WIDTH}:-1:flags=lanczos"
+
+ffmpeg -hide_banner -loglevel error "${CLIP[@]}" -i "$IN" \
+    -vf "${FILTERS},palettegen=stats_mode=diff" -y "$PALETTE"
+
+ffmpeg -hide_banner -loglevel error "${CLIP[@]}" -i "$IN" -i "$PALETTE" \
+    -lavfi "${FILTERS} [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+    -y "$OUT"
+
+echo "$OUT  ($(du -h "$OUT" | cut -f1), ${WIDTH}px, ${FPS}fps)"

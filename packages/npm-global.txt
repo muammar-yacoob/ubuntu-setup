@@ -7,6 +7,7 @@ ngrok
 npm
 @playwright/mcp
 pm2
+@spark-apps/vidlet
 stripe
 task-master-ai
 @upstash/qstash-cli

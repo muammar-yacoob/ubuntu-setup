@@ -1,11 +1,10 @@
 bare
 code
 core20
-core22
 core24
-cups
 desktop-security-center
 dotnet-sdk
+ffmpeg-2404
 firefox
 firmware-updater
 gnome-46-2404
