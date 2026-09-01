@@ -12,13 +12,6 @@ test -s $HOME/.bun/_bun; and source $HOME/.bun/_bun
 # Starship prompt
 type -q starship; and starship init fish | source
 
-# zoxide (smart cd — learns your frequent dirs, use `z foo` instead of `cd`)
-type -q zoxide; and zoxide init fish | source
-
-# pay-respects (thefuck alternative, rust — instant, no python startup lag)
-# type a bad command, then just run `fuck` to get a corrected suggestion
-type -q pay-respects; and eval "$(pay-respects fish --alias fuck)"
-
 # ── aliases ──────────────────────────────────────────────
 alias ll   'eza -la --icons --git'
 alias la   'eza -a --icons'
@@ -41,5 +34,8 @@ function p
     cd ~/projects/(ls ~/projects | fzf)
 end
 
-# quick tldr alias in case the man-page habit dies hard
-alias help 'tldr'
+# fnm fallback: the fnm binary is missing but its node install is still on disk,
+# so add the node bin directly. Remove this if fnm is ever reinstalled.
+if not type -q fnm
+    set -gx PATH /home/spark/.local/share/fnm/node-versions/v24.20.0/installation/bin $PATH
+end

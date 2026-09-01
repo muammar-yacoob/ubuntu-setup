@@ -1,0 +1,12 @@
+[Unit]
+Description=Resource watchdog - kill top offender when system CPU/RAM crosses threshold
+Documentation=file:%h/.config/resource-watchdog.conf
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/resource-watchdog.sh
+# Keep the watchdog itself cheap and unable to become the problem it polices.
+Nice=10
+CPUWeight=20
+MemoryMax=128M
+TimeoutStartSec=120

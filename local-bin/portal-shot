@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Capture a screenshot via the XDG desktop portal (Wayland-safe).
+Usage: portal-shot [--interactive] <output.png>
+Prints the output path on success."""
+import sys, os, shutil, urllib.parse
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+interactive = "--interactive" in sys.argv
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+if not args:
+    sys.exit("usage: portal-shot [--interactive] <output.png>")
+dest = os.path.abspath(args[0])
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+loop = GLib.MainLoop()
+result = {}
+
+# Portal replies on a request object path derived from our unique bus name.
+sender = bus.get_unique_name()[1:].replace(".", "_")
+token = "portalshot%d" % os.getpid()
+req_path = "/org/freedesktop/portal/desktop/request/%s/%s" % (sender, token)
+
+def on_response(conn, s, path, iface, signal, params):
+    code, results = params.unpack()
+    result["code"] = code
+    result["uri"] = results.get("uri", "")
+    loop.quit()
+
+bus.signal_subscribe("org.freedesktop.portal.Desktop",
+                     "org.freedesktop.portal.Request", "Response",
+                     req_path, None, Gio.DBusSignalFlags.NONE, on_response)
+
+opts = {"handle_token": GLib.Variant("s", token),
+        "interactive": GLib.Variant("b", interactive)}
+bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+              "org.freedesktop.portal.Screenshot", "Screenshot",
+              GLib.Variant("(sa{sv})", ("", opts)), GLib.VariantType("(o)"),
+              Gio.DBusCallFlags.NONE, -1, None)
+
+GLib.timeout_add_seconds(120, lambda: (loop.quit(), False)[1])
+loop.run()
+
+if result.get("code") != 0 or not result.get("uri"):
+    sys.exit(1)  # user cancelled
+
+src = urllib.parse.unquote(urllib.parse.urlparse(result["uri"]).path)
+os.makedirs(os.path.dirname(dest), exist_ok=True)
+shutil.move(src, dest)
+print(dest)

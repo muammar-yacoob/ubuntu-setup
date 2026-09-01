@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec node /home/spark/projects/vscode-clipboard-image/out/cli.js "$@"

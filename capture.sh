@@ -10,7 +10,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 log(){ printf "\n\033[1;36m▶ %s\033[0m\n" "$1"; }
 
-mkdir -p "$REPO"/{desktop/autostart,desktop/systemd,desktop/dotfiles,desktop/qt,gnome-extensions,bin,packages}
+mkdir -p "$REPO"/{desktop/autostart,desktop/systemd,desktop/dotfiles,desktop/qt,desktop/dotfiles/claude,gnome-extensions,bin,packages}
 
 # ── GNOME / dconf ───────────────────────────────────────────
 # Everything except per-machine noise and anything with a secret or personal
@@ -43,7 +43,7 @@ for ext in "$HOME/.local/share/gnome-shell/extensions"/*; do
   rm -rf "$REPO/gnome-extensions/$name"
   mkdir -p "$REPO/gnome-extensions/$name"
   # gschemas.compiled is a build artefact; restore-desktop.sh regenerates it.
-  rsync -a --exclude 'gschemas.compiled' "$ext/" "$REPO/gnome-extensions/$name/"
+  rsync -a --exclude 'gschemas.compiled' --exclude '*.bak*' "$ext/" "$REPO/gnome-extensions/$name/"
   echo "  vendored $name"
 done
 
@@ -72,20 +72,35 @@ cp -f "$HOME/.config/fish/config.fish" "$REPO/desktop/dotfiles/config.fish"
 cp -f "$HOME/.config/starship.toml"    "$REPO/desktop/dotfiles/starship.toml" 2>/dev/null || true
 cp -f "$HOME/.config/oh-my-posh/theme.omp.json" "$REPO/desktop/dotfiles/theme.omp.json" 2>/dev/null || true
 
+# ── Claude Code config (non-secret) ─────────────────────────
+# ~/.claude.json and ~/.claude/.credentials.json hold OAuth tokens and MCP
+# server secrets — those go through backup-secrets.sh's encrypted bundle, NOT
+# here. This is only the plaintext-safe config: permissions, plugin
+# marketplaces. ~/.claude/agents/* are symlinks into spark-agents, already
+# version controlled there, so there is nothing to snapshot.
+log "Claude Code config (settings + plugin marketplaces)"
+cp -f "$HOME/.claude/settings.json"       "$REPO/desktop/dotfiles/claude/settings.json"       2>/dev/null || true
+cp -f "$HOME/.claude/settings.local.json" "$REPO/desktop/dotfiles/claude/settings.local.json" 2>/dev/null || true
+cp -f "$HOME/.claude/plugins/known_marketplaces.json" "$REPO/desktop/dotfiles/claude/known_marketplaces.json" 2>/dev/null || true
+
 # ── hand-written scripts ────────────────────────────────────
 log "Hand-written scripts (~/bin, ~/.local/bin, ~/scripts)"
+rm -f "$REPO"/bin/*.bak* "$REPO"/local-bin/*.bak* 2>/dev/null || true
+mkdir -p "$REPO/local-bin"
 for f in "$HOME"/bin/*; do
   [ -f "$f" ] || continue
   cp -f "$f" "$REPO/bin/$(basename "$f")"
 done
-# ~/.local/bin also holds installed binaries and version symlinks — take only
-# the shell scripts that were written by hand.
-for f in ocrclip mp4gif clipimg cpu-watchdog.sh; do
-  [ -f "$HOME/.local/bin/$f" ] || continue
-  cp -f "$HOME/.local/bin/$f" "$REPO/bin/$f"
+# ~/.local/bin also holds installed binaries and fnm's version symlinks — take
+# only regular files `file` identifies as a script, skip stray .bak copies.
+for f in "$HOME"/.local/bin/*; do
+  [ -f "$f" ] || continue
+  case "$(basename "$f")" in *.bak*) continue ;; esac
+  file -b "$f" | grep -qi 'script' || continue
+  cp -f "$f" "$REPO/local-bin/$(basename "$f")"
 done
 cp -f "$HOME/scripts/screenshot.js" "$REPO/bin/screenshot.js" 2>/dev/null || true
-chmod +x "$REPO"/bin/* 2>/dev/null || true
+chmod +x "$REPO"/bin/* "$REPO"/local-bin/* 2>/dev/null || true
 
 # ── package inventories ─────────────────────────────────────
 log "Package inventories"

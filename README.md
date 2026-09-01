@@ -182,6 +182,14 @@ diff desktop/dotfiles/config.fish config.fish
 
 `desktop/qt/` is the exception — it *is* applied. See below.
 
+`desktop/dotfiles/claude/` is the non-secret half of the Claude Code config —
+`settings.json`, `settings.local.json`, `plugins/known_marketplaces.json`.
+It **is** applied by `restore-desktop.sh`. The secret half — `~/.claude.json`
+(MCP server tokens) and `~/.claude/.credentials.json` (OAuth) — goes through
+`backup-secrets.sh`'s encrypted bundle instead, never plaintext into git.
+`~/.claude/agents/*` are symlinks into the `spark-agents` repo, already
+version controlled there, so nothing to capture.
+
 ### Dark theme for KDE apps on GNOME
 
 Kirigami apps — `kdeconnect-sms` above all — ignore the GTK palette and render
@@ -265,7 +273,8 @@ For Insync, paste the same patterns into Preferences → Ignore rules.
 | `config.fish`, `starship.toml` | shell + prompt config |
 | `desktop/` | captured dconf, autostart entries, systemd user units, dotfile snapshot |
 | `gnome-extensions/` | vendored shell extensions — QuickCap lives nowhere else |
-| `bin/` | hand-written scripts from `~/bin`, `~/.local/bin`, `~/scripts` |
+| `bin/` | hand-written scripts from `~/bin` (+ `screenshot.js` from `~/scripts`) |
+| `local-bin/` | hand-written scripts from `~/.local/bin` (auto-detected by `file`, installed binaries/symlinks skipped) |
 | `packages/` | inventories: apt-manual, snaps, flatpaks, npm globals, extensions |
 | `repos.txt` | optional explicit repo list |
 | `drive-sync-excludes.txt` | ignore patterns for rclone / Insync |

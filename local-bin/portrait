@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Toggle the display between landscape and portrait (GNOME/Wayland),
+and scale the mouse cursor so it reads on a phone-sized short.
+
+usage: portrait [portrait|landscape|toggle]   (default: toggle)
+       portrait portrait left                 (rotate the other way)
+"""
+import subprocess, sys
+from gi.repository import Gio, GLib
+
+NORMAL, ROT90, ROT180, ROT270 = 0, 1, 2, 3
+CURSOR_PORTRAIT, CURSOR_NORMAL = 48, 24
+
+
+def set_cursor(size):
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface",
+                    "cursor-size", str(size)], check=False)
+
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+proxy = Gio.DBusProxy.new_sync(
+    bus, Gio.DBusProxyFlags.NONE, None,
+    "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+    "org.gnome.Mutter.DisplayConfig", None)
+
+serial, monitors, logical, props = proxy.GetCurrentState()
+
+want = (sys.argv[1] if len(sys.argv) > 1 else "toggle").lower()
+side = (sys.argv[2] if len(sys.argv) > 2 else "right").lower()
+rot = ROT270 if side == "left" else ROT90
+
+cur = logical[0][3] if logical else NORMAL
+if want == "toggle":
+    target = NORMAL if cur in (ROT90, ROT270) else rot
+elif want.startswith("port"):
+    target = rot
+else:
+    target = NORMAL
+
+cursor = CURSOR_PORTRAIT if target else CURSOR_NORMAL
+
+if target == cur:
+    set_cursor(cursor)
+    print(f"already {'portrait' if cur else 'landscape'} (cursor {cursor}px)")
+    sys.exit(0)
+
+# rebuild the logical-monitor list, swapping only the transform
+new_logical = []
+for x, y, scale, transform, primary, mons, lprops in logical:
+    entries = []
+    for connector, vendor, product, mserial in mons:
+        mode_id = None
+        for (mc, _mv, _mp, _ms), modes, _mprops in monitors:
+            if mc != connector:
+                continue
+            for mid, w, h, refresh, pscale, scales, mprops in modes:
+                if mprops.get("is-current"):
+                    mode_id = mid
+                    break
+            if mode_id is None:                      # fall back to preferred
+                for mid, w, h, refresh, pscale, scales, mprops in modes:
+                    if mprops.get("is-preferred"):
+                        mode_id = mid
+                        break
+        if mode_id is None:
+            sys.exit(f"could not resolve a mode for {connector}")
+        entries.append((connector, mode_id, {}))
+    new_logical.append((x, y, scale, target, primary, entries))
+
+args = GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", (serial, 2, new_logical, {}))
+proxy.call_sync("ApplyMonitorsConfig", args, Gio.DBusCallFlags.NONE, -1, None)
+set_cursor(cursor)
+print(f"-> {'portrait' if target else 'landscape'} (cursor {cursor}px)")

@@ -22,11 +22,14 @@ mkdir -p "$HOME/bin" "$HOME/.local/bin" "$HOME/scripts"
 for f in "$REPO"/bin/*; do
   [ -f "$f" ] || continue
   case "$(basename "$f")" in
-    ocrclip|mp4gif|clipimg|cpu-watchdog.sh) dest="$HOME/.local/bin" ;;
-    screenshot.js)                          dest="$HOME/scripts"    ;;
-    *)                                      dest="$HOME/bin"        ;;
+    screenshot.js) dest="$HOME/scripts" ;;
+    *)             dest="$HOME/bin"     ;;
   esac
   install -Dm755 "$f" "$dest/$(basename "$f")"
+done
+for f in "$REPO"/local-bin/*; do
+  [ -f "$f" ] || continue
+  install -Dm755 "$f" "$HOME/.local/bin/$(basename "$f")"
 done
 # screenshot.js drives Playwright; ~/scripts needs its own install.
 if [ -f "$HOME/scripts/screenshot.js" ] && [ ! -d "$HOME/scripts/node_modules" ]; then
@@ -58,6 +61,14 @@ log "Qt theme (dark Kirigami/KDE apps)"
 mkdir -p "$HOME/.config/environment.d"
 cp -f "$REPO/desktop/qt/kdeglobals"     "$HOME/.config/kdeglobals"                     2>/dev/null || true
 cp -f "$REPO/desktop/qt/qt-theme.conf"  "$HOME/.config/environment.d/qt-theme.conf"    2>/dev/null || true
+
+# ── Claude Code config (non-secret) ─────────────────────────
+# MCP tokens / OAuth live in restore-secrets.sh's bundle, not here.
+log "Claude Code config (settings + plugin marketplaces)"
+mkdir -p "$HOME/.claude/plugins"
+cp -f "$REPO/desktop/dotfiles/claude/settings.json"       "$HOME/.claude/settings.json"       2>/dev/null || true
+cp -f "$REPO/desktop/dotfiles/claude/settings.local.json" "$HOME/.claude/settings.local.json" 2>/dev/null || true
+cp -f "$REPO/desktop/dotfiles/claude/known_marketplaces.json" "$HOME/.claude/plugins/known_marketplaces.json" 2>/dev/null || true
 
 # ── autostart + user timers ─────────────────────────────────
 log "Autostart entries + systemd user units"

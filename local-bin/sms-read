@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Read SMS from the paired Android phone over KDE Connect's DBus signals.
+
+KDE Connect's sms plugin has no synchronous read API: requestAllConversations()
+returns void and the phone answers with conversationCreated signals. So we watch
+the bus, poke the plugin, and parse what comes back.
+
+Usage: sms-read [--days N] [--all] [--thread ID] [--seconds S]
+"""
+import re, subprocess, sys, time, datetime, argparse, os
+
+IFACE = "org.kde.kdeconnect.device.conversations"
+
+def device_id():
+    out = subprocess.run(["kdeconnect-cli", "-a", "--id-only"],
+                         capture_output=True, text=True).stdout.split()
+    if not out:
+        sys.exit("No paired+reachable device. Check `kdeconnect-cli -l`.")
+    return out[0]
+
+def restart_daemon():
+    """The daemon emits conversationCreated once per thread per lifetime, so a
+    second read of a live daemon returns conversationLoaded with no bodies.
+    Bouncing it clears that cache and makes every read reproducible."""
+    subprocess.run(["pkill", "-f", "^/usr/bin/kdeconnectd$"], capture_output=True)
+    time.sleep(2)
+    for _ in range(20):                       # dbus-activate, then wait for the phone
+        r = subprocess.run(["kdeconnect-cli", "-a", "--id-only"],
+                           capture_output=True, text=True).stdout.split()
+        if r:
+            return r[0]
+        time.sleep(1)
+    sys.exit("Phone did not reconnect. Check it is on the same wifi.")
+
+def capture(dev, seconds):
+    mon = subprocess.Popen(
+        ["dbus-monitor", "--session", f"type='signal',interface='{IFACE}'"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    time.sleep(1)
+    subprocess.run(["busctl", "--user", "call", "org.kde.kdeconnect",
+                    f"/modules/kdeconnect/devices/{dev}/sms",
+                    "org.kde.kdeconnect.device.sms", "requestAllConversations"],
+                   capture_output=True)
+    time.sleep(seconds)
+    mon.terminate()
+    return mon.stdout.read()
+
+def parse(text):
+    """Split on conversationCreated, then pull fields positionally."""
+    msgs, chunks = [], text.split("member=conversationCreated")[1:]
+    for c in chunks:
+        c = c.split("signal time=")[0]
+        body = re.search(r'string "(.*?)"\n\s*array \[', c, re.S)
+        addrs = re.findall(r'array \[\s*(.*?)\s*\]', c, re.S)
+        nums = re.findall(r'int64 (-?\d+)', c)
+        types = re.findall(r'int32 (-?\d+)', c)
+        if not body or not nums:
+            continue
+        who = re.findall(r'string "(.*?)"', addrs[0]) if addrs else []
+        msgs.append({
+            "body": body.group(1),
+            "from": who[0] if who else "?",
+            "ts": int(nums[0]),
+            "type": int(types[1]) if len(types) > 1 else 0,   # 1=received 2=sent
+            "thread": int(nums[1]) if len(nums) > 1 else -1,
+        })
+    # the phone re-sends threads; keep one entry per (thread, ts, body)
+    seen, uniq = set(), []
+    for m in sorted(msgs, key=lambda x: x["ts"]):
+        k = (m["thread"], m["ts"], m["body"][:40])
+        if k not in seen:
+            seen.add(k); uniq.append(m)
+    return uniq
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--days", type=int, default=7)
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--thread", type=int)
+    p.add_argument("--seconds", type=int, default=12)
+    a = p.parse_args()
+
+    msgs = parse(capture(restart_daemon(), a.seconds))
+    if a.thread:
+        msgs = [m for m in msgs if m["thread"] == a.thread]
+    elif not a.all:
+        cutoff = (time.time() - a.days * 86400) * 1000
+        msgs = [m for m in msgs if m["ts"] >= cutoff]
+
+    if not msgs:
+        print(f"No messages in the last {a.days} days.")
+        return
+    for m in msgs:
+        when = datetime.datetime.fromtimestamp(m["ts"] / 1000).strftime("%a %d %b %H:%M")
+        arrow = "->" if m["type"] == 2 else "<-"
+        print(f"[{when}] {arrow} {m['from']}  (thread {m['thread']})")
+        print("   " + m["body"].replace("\\n", "\n   ").strip())
+        print()
+
+main()

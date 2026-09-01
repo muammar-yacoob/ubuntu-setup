@@ -1,0 +1,19 @@
+#!/bin/bash
+# Record internal desktop audio to a timestamped file. Never overwrites.
+# Usage: rec-desktop [seconds]   (no arg = record until Ctrl+C)
+set -euo pipefail
+OUT="$HOME/Recordings/desktop-$(date +%Y%m%d-%H%M%S).wav"
+mkdir -p "$HOME/Recordings"
+MON="$(pactl get-default-sink).monitor"
+echo "Recording from: $MON"
+echo "Writing to:     $OUT"
+if [ $# -ge 1 ]; then
+  timeout "$1" pw-record --target "$MON" "$OUT" || true
+else
+  echo "Ctrl+C to stop."
+  pw-record --target "$MON" "$OUT" || true
+fi
+DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT" 2>/dev/null || echo 0)
+MEAN=$(ffmpeg -hide_banner -nostats -i "$OUT" -af volumedetect -f null - 2>&1 | grep mean_volume | sed 's/.*mean_volume: //')
+printf '\nSaved: %s\nLength: %.1fs   Mean level: %s\n' "$OUT" "$DUR" "$MEAN"
+awk -v m="${MEAN%% *}" 'BEGIN{ if (m+0 < -40) print "WARNING: that is essentially silence, nothing was playing." }'
