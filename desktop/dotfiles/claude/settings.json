@@ -80,7 +80,9 @@
       }
     }
   },
+  "outputStyle": "Concise",
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "tui": "fullscreen"
 }

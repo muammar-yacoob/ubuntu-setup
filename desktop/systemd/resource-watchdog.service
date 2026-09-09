@@ -1,12 +1,20 @@
 [Unit]
-Description=Resource watchdog - kill top offender when system CPU/RAM crosses threshold
+Description=Resource watchdog - snapshot the box, then kill the top offender if it crosses a threshold
 Documentation=file:%h/.config/resource-watchdog.conf
 
 [Service]
 Type=oneshot
+
+# The snapshot runs FIRST, so the record reflects the state that provoked a
+# kill rather than the state left behind by one. It is also the only half that
+# sees accumulation: the watchdog below acts on a single top offender and is
+# blind by design to N modest copies of one thing, which is the shape almost
+# every slowdown on this box has actually taken.
+ExecStart=%h/.local/bin/resource-snapshot.py
 ExecStart=%h/.local/bin/resource-watchdog.sh
+
 # Keep the watchdog itself cheap and unable to become the problem it polices.
 Nice=10
 CPUWeight=20
-MemoryMax=128M
-TimeoutStartSec=120
+MemoryMax=192M
+TimeoutStartSec=180
