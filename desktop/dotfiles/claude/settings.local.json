@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "mcp__gmail-manager__search_emails",
-      "mcp__gmail-manager__list_drafts"
+      "mcp__gmail-manager__list_drafts",
+      "mcp__sellular__list_directory_listings",
+      "mcp__gazumped__check_lha"
     ]
   }
 }

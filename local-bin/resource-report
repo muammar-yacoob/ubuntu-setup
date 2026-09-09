@@ -1,0 +1,3 @@
+#!/bin/sh
+# Digest the watchdog's snapshot history. Default window 6h; pass hours to change.
+exec "$HOME/.local/bin/resource-snapshot.py" --report "${1:-6}"

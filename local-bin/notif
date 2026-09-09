@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# notif - toggle desktop notifications + notification sounds (GNOME + KDE Connect)
+# usage: notif off [minutes] | notif on | notif status
+
+KDEV="f20d8a61bbc24f06a72b72cd8bad6057"   # Galaxy S22
+
+banners() { gsettings set org.gnome.desktop.notifications show-banners "$1"; }
+sounds()  { gsettings set org.gnome.desktop.sound event-sounds "$1"; }
+kdeplug() { kdeconnect-cli -d "$KDEV" --"$1"-plugin kdeconnect_notifications >/dev/null 2>&1; }
+
+case "${1:-status}" in
+  off)
+    banners false; sounds false; kdeplug disable
+    systemctl --user stop notif-restore.timer 2>/dev/null
+    mins="${2:-}"
+    if [ -n "$mins" ]; then
+      systemd-run --user --on-active="${mins}m" --unit=notif-restore \
+        --description="Re-enable notifications" "$HOME/.local/bin/notif" on >/dev/null
+      echo "Notifications OFF (back on in ${mins}m)"
+    else
+      echo "Notifications OFF (until you run: notif on)"
+    fi
+    ;;
+  on)
+    banners true; sounds true; kdeplug enable
+    systemctl --user stop notif-restore.timer 2>/dev/null
+    systemctl --user reset-failed notif-restore.service 2>/dev/null
+    echo "Notifications ON"
+    ;;
+  status)
+    echo "banners: $(gsettings get org.gnome.desktop.notifications show-banners)"
+    echo "sounds:  $(gsettings get org.gnome.desktop.sound event-sounds)"
+    systemctl --user list-timers --all 2>/dev/null | grep notif-restore || echo "no timer armed"
+    ;;
+  *) echo "usage: notif off [minutes] | notif on | notif status"; exit 1 ;;
+esac

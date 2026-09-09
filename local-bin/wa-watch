@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Capture WhatsApp (and SMS) notifications from the paired phone as evidence.
+
+KDE Connect mirrors Android notifications over DBus. That is the only route to
+WhatsApp on this machine: the sms plugin reads SMS/MMS only, and WhatsApp is not
+SMS. Notification text is the *preview*, which Android truncates on long
+messages, so this is a timestamped tripwire, not a substitute for a proper
+"Export chat" from the handset.
+
+Every new message from a watched sender is appended to a dated log, so nothing
+depends on the phone still holding the notification.
+
+Usage:
+  wa-watch                 # watch forever, print and log new messages
+  wa-watch --once          # take a single snapshot of what is showing now
+  wa-watch --who Marwa     # only this sender (default: Marwa)
+  wa-watch --any           # every app, not just WhatsApp
+"""
+import argparse, datetime, hashlib, json, os, re, subprocess, sys, time
+
+DEV_CMD = ["kdeconnect-cli", "-a", "--id-only"]
+LOGDIR = os.path.expanduser("~/Dox/dday/WhatsApp-Marwa/captured")
+SEEN = os.path.join(LOGDIR, ".seen.json")
+
+
+def device_id():
+    out = subprocess.run(DEV_CMD, capture_output=True, text=True).stdout.split()
+    if not out:
+        sys.exit("No paired and reachable device. Check `kdeconnect-cli -l` and the wifi.")
+    return out[0]
+
+
+def prop(path, name):
+    r = subprocess.run(
+        ["busctl", "--user", "get-property", "org.kde.kdeconnect", path,
+         "org.kde.kdeconnect.device.notifications.notification", name],
+        capture_output=True, text=True, timeout=10)
+    if r.returncode != 0:
+        return ""
+    # busctl prints:  s "value"  — with C escapes for non-ASCII
+    m = re.match(r'\s*s\s+"(.*)"\s*$', r.stdout, re.S)
+    if not m:
+        return ""
+    raw = m.group(1)
+    try:
+        return raw.encode("latin-1", "ignore").decode("unicode_escape").encode(
+            "latin-1", "ignore").decode("utf-8", "replace")
+    except Exception:
+        return raw
+
+
+def notifications(dev):
+    r = subprocess.run(["busctl", "--user", "tree", "org.kde.kdeconnect"],
+                       capture_output=True, text=True, timeout=20)
+    base = f"/modules/kdeconnect/devices/{dev}/notifications/"
+    out = []
+    for line in r.stdout.splitlines():
+        m = re.search(re.escape(base) + r"(\S+)", line)
+        if m:
+            out.append(base + m.group(1))
+    return sorted(set(out))
+
+
+def load_seen():
+    try:
+        return set(json.load(open(SEEN)))
+    except Exception:
+        return set()
+
+
+def save_seen(seen):
+    os.makedirs(LOGDIR, exist_ok=True)
+    json.dump(sorted(seen), open(SEEN, "w"))
+
+
+def sweep(dev, who, any_app, seen, quiet=False):
+    """Return the list of newly seen messages, and append them to today's log."""
+    fresh = []
+    for path in notifications(dev):
+        app = prop(path, "appName")
+        if not any_app and app != "WhatsApp":
+            continue
+        title = prop(path, "title")
+        if who and who.lower() not in title.lower():
+            continue
+        text = prop(path, "text")
+        if not text:
+            continue
+        # Android reuses notification ids, so key on the content itself.
+        key = hashlib.sha256(f"{app}|{title}|{text}".encode()).hexdigest()[:16]
+        if key in seen:
+            continue
+        seen.add(key)
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        fresh.append((stamp, app, title, text))
+        os.makedirs(LOGDIR, exist_ok=True)
+        day = datetime.date.today().isoformat()
+        with open(os.path.join(LOGDIR, f"{day}-notifications.md"), "a") as f:
+            f.write(f"\n## {stamp} — {title} ({app})\n\n> {text}\n")
+        if not quiet:
+            print(f"[{stamp}] {title} ({app})\n  {text}\n", flush=True)
+    save_seen(seen)
+    return fresh
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--who", default="Marwa", help="sender to match, blank for all")
+    ap.add_argument("--any", action="store_true", help="all apps, not just WhatsApp")
+    ap.add_argument("--once", action="store_true", help="single snapshot then exit")
+    ap.add_argument("--interval", type=int, default=20, help="seconds between sweeps")
+    a = ap.parse_args()
+
+    dev = device_id()
+    seen = load_seen()
+
+    if a.once:
+        got = sweep(dev, a.who, a.any, seen)
+        if not got:
+            print("Nothing new showing on the phone right now.")
+        return
+
+    print(f"Watching {a.who or 'everyone'} on "
+          f"{'all apps' if a.any else 'WhatsApp'}. Logging to {LOGDIR}. Ctrl-C to stop.",
+          flush=True)
+    while True:
+        try:
+            sweep(dev, a.who, a.any, seen)
+        except subprocess.TimeoutExpired:
+            pass
+        except Exception as e:
+            print(f"(sweep failed: {e})", flush=True)
+        time.sleep(a.interval)
+
+
+if __name__ == "__main__":
+    main()
