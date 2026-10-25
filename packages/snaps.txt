@@ -9,8 +9,11 @@ firefox
 firmware-updater
 gnome-46-2404
 gtk-common-themes
+mailspring
 mesa-2404
 prompting-client
 snapd
 snapd-desktop-integration
 snap-store
+stellarium-daily
+zoom-client

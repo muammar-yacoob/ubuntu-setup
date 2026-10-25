@@ -73,6 +73,7 @@ ncdu
 ncurses-base
 ncurses-bin
 obs-studio
+okular
 openjdk-17-jdk
 pulseaudio-utils
 python3

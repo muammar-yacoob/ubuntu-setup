@@ -1,0 +1,28 @@
+[Unit]
+Description=WhatsApp notification capture (via KDE Connect)
+Documentation=file:///home/spark/projects/whatsapp-capture/README.md
+After=graphical-session.target
+# a comms tool must never give up and stay down for good
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/spark/projects/whatsapp-capture/wa_capture.py
+Restart=always
+RestartSec=10
+SyslogIdentifier=whatsapp-capture
+Nice=5
+
+# footprint guard: it idles near 31M, so this only catches a runaway
+MemoryHigh=64M
+MemoryMax=128M
+
+# it needs the session bus and one directory; nothing else
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/whatsapp-capture
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+LockPersonality=yes
+
+[Install]
+WantedBy=default.target

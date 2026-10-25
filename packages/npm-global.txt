@@ -5,8 +5,10 @@ corepack
 neonctl
 ngrok
 npm
+omniroute
 @playwright/mcp
 pm2
+@spark-apps/quickpeek
 @spark-apps/vidlet
 stripe
 task-master-ai

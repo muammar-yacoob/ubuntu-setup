@@ -1,0 +1,15 @@
+[Unit]
+Description=Daily SparkGames Drive backup at 02:30
+Documentation=https://github.com/muammar-yacoob/spark-agents
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# The whole point of moving off cron: if the laptop was asleep or off at 02:30,
+# run the backup on the next boot instead of silently skipping the day. Plain
+# cron skipped 22 Sep to 2 Oct 2026 this way.
+Persistent=true
+# Avoid every machine hammering Drive at the same second.
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

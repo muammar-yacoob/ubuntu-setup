@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up ~/SparkGames to Google Drive (one-way copy)
+Documentation=https://github.com/muammar-yacoob/spark-agents
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/spark/bin/sparkgames-backup.sh
+# rclone needs a real HOME and PATH when run outside a login shell.
+Environment=HOME=/home/spark
+Environment=PATH=/home/spark/.local/bin:/usr/local/bin:/usr/bin:/bin
+Nice=10
+IOSchedulingClass=idle
