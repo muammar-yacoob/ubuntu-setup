@@ -6,5 +6,21 @@
     },
     "installLocation": "/home/spark/.claude/plugins/marketplaces/claude-plugins-official",
     "lastUpdated": "2026-08-28T08:19:43.329Z"
+  },
+  "ponytail": {
+    "source": {
+      "source": "github",
+      "repo": "DietrichGebert/ponytail"
+    },
+    "installLocation": "/home/spark/.claude/plugins/marketplaces/ponytail",
+    "lastUpdated": "2026-10-05T08:30:21.769Z"
+  },
+  "quicksilver": {
+    "source": {
+      "source": "github",
+      "repo": "UditAkhourii/quicksilver"
+    },
+    "installLocation": "/home/spark/.claude/plugins/marketplaces/quicksilver",
+    "lastUpdated": "2026-10-05T09:07:09.455Z"
   }
 }

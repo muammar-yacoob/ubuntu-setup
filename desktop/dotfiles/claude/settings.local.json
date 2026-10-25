@@ -4,7 +4,29 @@
       "mcp__gmail-manager__search_emails",
       "mcp__gmail-manager__list_drafts",
       "mcp__sellular__list_directory_listings",
-      "mcp__gazumped__check_lha"
+      "mcp__gazumped__check_lha",
+      "mcp__gazumped__search_properties",
+      "Bash(sed -n '/=== 20381331/,$p' /home/spark/.claude/projects/-home-spark/1f8f2fdb-72c4-4575-9b31-31529ec46021/tool-results/bdyczqgsa.txt | head -30)",
+      "mcp__viral-cat__diagnose_failures",
+      "mcp__viral-cat__list_connections",
+      "mcp__viral-cat__list_posts",
+      "mcp__viral-cat__get_brand_details",
+      "mcp__viral-cat__preflight_check",
+      "mcp__viral-cat__get_pipeline_summary",
+      "mcp__sellular__get_product_analytics",
+      "mcp__viral-cat__upload_media",
+      "mcp__viral-cat__list_brands",
+      "mcp__viral-cat__schedule_post",
+      "mcp__sellular__check_submission_readiness",
+      "mcp__sellular__generate_submission_kit",
+      "mcp__bottled__check_new_emails",
+      "mcp__bottled__search_emails",
+      "mcp__bottled__get_email",
+      "mcp__viral-cat__content_queue",
+      "mcp__viral-cat__cancel_post",
+      "mcp__viral-cat__update_brand",
+      "mcp__bottled__list_domains",
+      "mcp__sellular__list_product"
     ]
   }
 }
