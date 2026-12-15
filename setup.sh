@@ -193,6 +193,22 @@ fi
 BACKUP_REMOTE="gdrive:PC Migration Backup/ThinkPad-Migration-2026-12-15"
 if rclone listremotes 2>/dev/null | grep -q "gdrive:"; then
 
+  # SSH keys, .gitconfig, gh + rclone auth, fish config, .npmrc — the old
+  # machine's copies are authoritative and make every later auth step a no-op.
+  if [ ! -f "$HOME/.config/.critical-configs-restored" ]; then
+    log "Restoring critical configs (SSH keys, gh/rclone auth, gitconfig)"
+    rclone copy "$BACKUP_REMOTE/critical-configs-20261215.tar.gz" /tmp/ 2>/dev/null && \
+      tar xzf /tmp/critical-configs-20261215.tar.gz -C "$HOME" && \
+      rm -f /tmp/critical-configs-20261215.tar.gz && {
+        chmod 700 "$HOME/.ssh"; chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa" 2>/dev/null || true
+        git config --global core.hooksPath "$HOME/.githooks"
+        mkdir -p "$HOME/.config"; touch "$HOME/.config/.critical-configs-restored"
+        echo "  restored"
+      } || echo "  !! failed"
+  else
+    echo "  skip critical configs (already restored)"
+  fi
+
   if [ ! -d "$HOME/.claude/agents" ]; then
     log "Restoring Claude config (agents, skills, hooks, settings)"
     rclone copy "$BACKUP_REMOTE/claude-config-20261215.tar.gz" /tmp/ 2>/dev/null && \
@@ -305,6 +321,18 @@ if [ ${#CLONE_FAILED[@]} -gt 0 ]; then
   echo "  !! ${#CLONE_FAILED[@]} repo(s) did NOT clone: ${CLONE_FAILED[*]}"
   echo "     Fix with 'gh auth login', then re-run this script (it is idempotent)."
 fi
+
+# ── restore project .env files (never committed, backed up to Drive) ──
+if rclone listremotes 2>/dev/null | grep -q "gdrive:" && [ ! -f "$PROJECTS_DIR/.env" ]; then
+  log "Restoring project .env files from Drive"
+  rclone copy "$BACKUP_REMOTE/project-env-files-20261215.tar.gz" /tmp/ 2>/dev/null && \
+    tar xzf /tmp/project-env-files-20261215.tar.gz -C "$HOME" --skip-old-files && \
+    rm -f /tmp/project-env-files-20261215.tar.gz && echo "  restored" || echo "  !! failed"
+fi
+
+# ── desktop: dconf settings, GNOME extensions, autostarts, ~/bin ──
+log "Restoring desktop settings (dconf, extensions, keybindings)"
+[ -f "$SCRIPT_DIR/restore-desktop.sh" ] && bash "$SCRIPT_DIR/restore-desktop.sh" || true
 
 log "✅ DONE — verify with:  bash doctor.sh"
 echo

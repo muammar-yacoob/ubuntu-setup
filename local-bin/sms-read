@@ -5,7 +5,7 @@ KDE Connect's sms plugin has no synchronous read API: requestAllConversations()
 returns void and the phone answers with conversationCreated signals. So we watch
 the bus, poke the plugin, and parse what comes back.
 
-Usage: sms-read [--days N] [--all] [--thread ID] [--seconds S]
+Usage: sms-read [--days N] [--all] [--thread ID] [--seconds S] [--codes]
 """
 import re, subprocess, sys, time, datetime, argparse, os
 
@@ -72,13 +72,45 @@ def parse(text):
             seen.add(k); uniq.append(m)
     return uniq
 
+# a one-time code is a 4-8 digit run that is not part of a longer number,
+# a date, a price, or a phone number
+CODE = re.compile(r"(?<![\d./:+-])\d{4,8}(?![\d/:-])")
+
+
+def selftest():
+    hits = ["092935 is your Onelink verification code",
+            "PayPal: 314237 is your security code. Don't share it.",
+            "[Uber] Your code: 1146. Never share this code with anyone.",
+            "one-time passcode to change your PIN is 10433773. Only enter it",
+            "using the following link with PIN 3825 and SUNDUS's date of birth"]
+    rejects = ["Ok thank you",
+               "Your viewing today is at 3:00PM 23/10 at 8 Forbes Road, SK1 4HF.",
+               "a GBP45.00 roaming data cap is in place",
+               "rescheduled to 11:15. Please proceed to your boarding gate."]
+    for s in hits:
+        assert CODE.search(s), f"MISSED: {s}"
+    for s in rejects:
+        m = CODE.search(s)
+        assert not m, f"FALSE POSITIVE: {s} -> {m.group()}"
+    print(f"CODE regex OK: {len(hits)} hits, {len(rejects)} rejects")
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--days", type=int, default=7)
+    p.add_argument("--days", type=int)
     p.add_argument("--all", action="store_true")
     p.add_argument("--thread", type=int)
-    p.add_argument("--seconds", type=int, default=12)
+    p.add_argument("--seconds", type=int)
+    p.add_argument("--codes", action="store_true",
+                   help="only one-time codes/PINs; implies a fresh short-window read")
+    p.add_argument("--selftest", action="store_true", help="check the CODE regex")
     a = p.parse_args()
+    if a.selftest:
+        return selftest()
+    if a.days is None:
+        a.days = 1 if a.codes else 7
+    if a.seconds is None:
+        a.seconds = 45 if a.codes else 12
 
     msgs = parse(capture(restart_daemon(), a.seconds))
     if a.thread:
@@ -86,6 +118,9 @@ def main():
     elif not a.all:
         cutoff = (time.time() - a.days * 86400) * 1000
         msgs = [m for m in msgs if m["ts"] >= cutoff]
+
+    if a.codes:
+        msgs = [m for m in msgs if CODE.search(m["body"])]
 
     if not msgs:
         print(f"No messages in the last {a.days} days.")

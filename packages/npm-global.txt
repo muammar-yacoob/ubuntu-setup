@@ -2,6 +2,7 @@
 chrome-devtools-mcp
 corepack
 @google/gemini-cli
+@nassim-arifette/jevgrep
 neonctl
 ngrok
 npm

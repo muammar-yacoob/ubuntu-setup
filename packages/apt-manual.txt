@@ -96,6 +96,7 @@ wbritish
 wget
 wl-clipboard
 wpasupplicant
+xorriso
 zenity
 zip
 zsh
