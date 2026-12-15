@@ -2,5 +2,6 @@ com.bitwarden.desktop
 com.discordapp.Discord
 com.github.tenderowl.frog
 io.github.seadve.Kooha
+org.blender.Blender
 org.mozilla.thunderbird
 org.onlyoffice.desktopeditors

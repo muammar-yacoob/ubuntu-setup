@@ -74,7 +74,8 @@
   "workflowKeywordTriggerEnabled": false,
   "enabledPlugins": {
     "ponytail@ponytail": true,
-    "quicksilver@quicksilver": true
+    "quicksilver@quicksilver": true,
+    "spark-skills@spark-skills": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -94,11 +95,52 @@
         "source": "github",
         "repo": "UditAkhourii/quicksilver"
       }
+    },
+    "spark-skills": {
+      "source": {
+        "source": "github",
+        "repo": "muammar-yacoob/spark-skills"
+      }
     }
   },
   "outputStyle": "Concise",
   "tui": "fullscreen",
   "skipWorkflowUsageWarning": true,
   "theme": "dark",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/spark/.claude/hooks/lane-state.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*(send_message|send_email|send_draft|reply|forward|send_campaign|discord_send).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/spark/.claude/hooks/outbound-log.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*(send_message|send_email|send_draft|reply|forward|send_campaign|discord_send).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/spark/.claude/hooks/outbound-log.py"
+          }
+        ]
+      }
+    ]
+  }
 }

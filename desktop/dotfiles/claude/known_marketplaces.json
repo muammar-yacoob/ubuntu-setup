@@ -5,7 +5,7 @@
       "url": "https://github.com/anthropics/claude-plugins-official.git"
     },
     "installLocation": "/home/spark/.claude/plugins/marketplaces/claude-plugins-official",
-    "lastUpdated": "2026-08-28T08:19:43.329Z"
+    "lastUpdated": "2026-12-11T11:21:40.977Z"
   },
   "ponytail": {
     "source": {
@@ -22,5 +22,13 @@
     },
     "installLocation": "/home/spark/.claude/plugins/marketplaces/quicksilver",
     "lastUpdated": "2026-10-05T09:07:09.455Z"
+  },
+  "spark-skills": {
+    "source": {
+      "source": "github",
+      "repo": "muammar-yacoob/spark-skills"
+    },
+    "installLocation": "/home/spark/.claude/plugins/marketplaces/spark-skills",
+    "lastUpdated": "2026-10-31T08:57:20.591Z"
   }
 }
