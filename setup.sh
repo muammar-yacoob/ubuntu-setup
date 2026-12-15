@@ -49,7 +49,7 @@ have batcat && ! have bat && sudo ln -sf "$(command -v batcat)" /usr/local/bin/b
 have fdfind && ! have fd && sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd || true
 
 log "Extra CLI tools (from your WSL)"
-sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl fastfetch
+sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl fastfetch ptyxis
 
 log "Radeon 780M video accel (hw encode/decode for ffmpeg) + Nerd Font"
 sudo apt-get install -y mesa-va-drivers mesa-vdpau-drivers vainfo || true
