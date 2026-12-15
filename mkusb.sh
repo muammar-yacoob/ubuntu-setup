@@ -74,17 +74,8 @@ autoinstall:
   timezone: Europe/London
   source:
     id: ubuntu-desktop
-    search_drivers: true
-  codecs:
-    install: true
-  drivers:
-    install: true
+    search_drivers: false
   updates: security
-  packages:
-    - git
-    - curl
-    - wget
-    - fish
   identity:
     realname: Spark
     hostname: x1
@@ -96,22 +87,27 @@ autoinstall:
       match:
         size: largest
   late-commands:
-    - curtin in-target -- git clone $REPO_URL /home/spark/ubuntu-setup || true
+    - cp -r /cdrom/nocloud/ubuntu-setup /target/home/spark/ubuntu-setup || true
     - mkdir -p /target/home/spark/.config/autostart || true
     - cp /cdrom/nocloud/spark-setup.desktop /target/home/spark/.config/autostart/ || true
     - cp /cdrom/nocloud/firstboot.sh /target/home/spark/firstboot.sh || true
-    - curtin in-target -- chown -R spark:spark /home/spark || true
-    - curtin in-target -- rm -f /usr/share/applications/gnome-initial-setup.desktop || true
+    - chown -R 1000:1000 /target/home/spark || true
+    - curtin in-target -- rm -f /etc/xdg/autostart/gnome-initial-setup-first-login.desktop /usr/share/applications/gnome-initial-setup.desktop || true
   shutdown: reboot
 EOF
 touch "$WORK/iso/nocloud/meta-data"
 
 cat > "$WORK/iso/nocloud/firstboot.sh" <<EOF
 #!/bin/bash
-# First-login bootstrap: clone (if offline during install) and run setup.sh
+# First-login bootstrap: wait for network, then run setup.sh
+until ping -c1 -W2 github.com >/dev/null 2>&1; do
+  echo "No internet. Connect to Wi-Fi (top-right menu) — retrying in 5s..."
+  sleep 5
+done
 cd /home/spark
 [ -d ubuntu-setup ] || git clone $REPO_URL
-cd ubuntu-setup && git pull --ff-only || true
+cd ubuntu-setup
+command -v git >/dev/null && git pull --ff-only || true
 bash setup.sh
 rm -f /home/spark/.config/autostart/spark-setup.desktop
 echo; echo "=== Setup finished. Change your password NOW:  passwd ==="
@@ -125,6 +121,12 @@ Name=Spark Setup
 Exec=gnome-terminal -- bash /home/spark/firstboot.sh
 X-GNOME-Autostart-enabled=true
 EOF
+
+# Bundle this repo into the ISO so the install itself needs NO network
+log "Bundling ubuntu-setup repo into the ISO"
+rm -rf "$WORK/iso/nocloud/ubuntu-setup"
+git clone --depth 1 "$REPO_URL" "$WORK/iso/nocloud/ubuntu-setup" 2>/dev/null || \
+  cp -r "$(cd "$(dirname "$0")" && pwd)" "$WORK/iso/nocloud/ubuntu-setup"
 
 # ── grub: force autoinstall, no menu wait ────────────────────
 log "Patching grub for unattended boot"
