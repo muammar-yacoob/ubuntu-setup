@@ -2,11 +2,21 @@
 # ============================================================
 #  Ubuntu dev machine bootstrap  —  Muammar / SparkGames
 #  Run on a FRESH Ubuntu (LTS) install:
-#     git clone <this repo> ubuntu-setup && cd ubuntu-setup && bash setup.sh
-#  or one-liner once hosted on GitHub:
-#     curl -fsSL https://raw.githubusercontent.com/muammar-yacoob/ubuntu-setup/main/setup.sh | bash
+#     wget -qO- https://raw.githubusercontent.com/muammar-yacoob/ubuntu-setup/main/setup.sh | bash
+#  or if wget is missing too:
+#     sudo apt install -y wget && wget -qO- https://raw.githubusercontent.com/muammar-yacoob/ubuntu-setup/main/setup.sh | bash
 # ============================================================
 set -euo pipefail
+
+# ── Bootstrap: ensure git+curl exist before anything else ──
+for dep in git curl wget; do
+  command -v "$dep" >/dev/null 2>&1 || { echo "Installing $dep..."; sudo apt-get update -qq && sudo apt-get install -y -qq "$dep"; }
+done
+# If running via curl/wget pipe, clone the full repo for config files
+if [ ! -f "setup.sh" ]; then
+  git clone https://github.com/muammar-yacoob/ubuntu-setup.git /tmp/ubuntu-setup 2>/dev/null || true
+  [ -d /tmp/ubuntu-setup ] && cd /tmp/ubuntu-setup && exec bash setup.sh
+fi
 
 ### ─── CONFIG (edit these) ─────────────────────────────────
 GIT_NAME="Muammar Yacoob"
