@@ -90,6 +90,18 @@ if have flatpak && [ -f "$REPO/packages/flatpaks.txt" ]; then
   done < "$REPO/packages/flatpaks.txt"
 fi
 
+# ── snaps (apps only — base/infra snaps come with Ubuntu) ───
+if have snap && [ -f "$REPO/packages/snaps.txt" ]; then
+  log "Snaps"
+  SNAP_SKIP='^(bare|core[0-9]*|snapd.*|gnome-[0-9].*|gtk-common-themes|mesa-.*|ffmpeg-.*|firmware-updater|desktop-security-center|prompting-client|snap-store|firefox|Name)$'
+  while read -r app _; do
+    [ -z "$app" ] && continue
+    echo "$app" | grep -qE "$SNAP_SKIP" && continue
+    snap list "$app" >/dev/null 2>&1 && continue
+    sudo snap install "$app" 2>/dev/null || sudo snap install --classic "$app" || echo "  !! $app failed"
+  done < "$REPO/packages/snaps.txt"
+fi
+
 # ── dconf LAST ──────────────────────────────────────────────
 # After the extensions exist, so enabled-extensions points at something real.
 log "dconf (GNOME settings, keybindings, screenshot bindings)"
