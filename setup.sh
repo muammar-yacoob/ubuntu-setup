@@ -168,7 +168,57 @@ if [ "$GDRIVE_TOOL" = "insync" ]; then
 else
   log "rclone (Google Drive CLI — free)"
   have rclone || curl -fsSL https://rclone.org/install.sh | sudo bash
-  echo "Next: 'rclone config' -> new remote named 'gdrive' -> then bisync your folders."
+fi
+
+# ── rclone config (interactive if no gdrive remote exists) ────
+if ! rclone listremotes 2>/dev/null | grep -q "gdrive:"; then
+  log "Configure rclone for Google Drive"
+  echo "  Creating 'gdrive' remote - follow the browser auth flow."
+  rclone config create gdrive drive scope=drive || {
+    echo "  !! rclone config failed. Run 'rclone config' manually, then re-run this script."
+  }
+fi
+
+# ── Restore Claude config from Drive backup ───────────────────
+BACKUP_REMOTE="gdrive:PC Migration Backup/ThinkPad-Migration-2026-12-15"
+if rclone listremotes 2>/dev/null | grep -q "gdrive:"; then
+
+  if [ ! -d "$HOME/.claude/agents" ]; then
+    log "Restoring Claude config (agents, skills, hooks, settings)"
+    rclone copy "$BACKUP_REMOTE/claude-config-20261215.tar.gz" /tmp/ 2>/dev/null && \
+      tar xzf /tmp/claude-config-20261215.tar.gz -C "$HOME" && \
+      rm -f /tmp/claude-config-20261215.tar.gz && echo "  restored" || echo "  !! failed"
+  else
+    echo "  skip Claude config (already exists)"
+  fi
+
+  if [ ! -d "$HOME/.claude/projects/-home-spark/memory" ]; then
+    log "Restoring Claude memory (818 files across 23 projects)"
+    rclone copy "$BACKUP_REMOTE/claude-memory-20261215.tar.gz" /tmp/ 2>/dev/null && \
+      tar xzf /tmp/claude-memory-20261215.tar.gz -C "$HOME" && \
+      rm -f /tmp/claude-memory-20261215.tar.gz && echo "  restored" || echo "  !! failed"
+  else
+    echo "  skip Claude memory (already exists)"
+  fi
+
+  if [ ! -d "$HOME/Dox" ]; then
+    log "Restoring ~/Dox from Drive (403MB)"
+    rclone copy "$BACKUP_REMOTE/dox-20261215.tar.gz" /tmp/ -P 2>/dev/null && \
+      tar xzf /tmp/dox-20261215.tar.gz -C "$HOME" && \
+      rm -f /tmp/dox-20261215.tar.gz && echo "  restored" || echo "  !! failed"
+  else
+    echo "  skip ~/Dox (already exists)"
+  fi
+
+  if [ ! -d "$HOME/SparkGames" ]; then
+    log "Restoring ~/SparkGames from Drive (596MB)"
+    rclone copy "$BACKUP_REMOTE/sparkgames-20261215.tar.gz" /tmp/ -P 2>/dev/null && \
+      tar xzf /tmp/sparkgames-20261215.tar.gz -C "$HOME" && \
+      rm -f /tmp/sparkgames-20261215.tar.gz && echo "  restored" || echo "  !! failed"
+  else
+    echo "  skip ~/SparkGames (already exists)"
+  fi
+
 fi
 
 # ── dotfiles: fish config + starship ────────────────────────
@@ -254,14 +304,9 @@ cat <<'NEXT'
   2. bash restore-secrets.sh ~/secrets-backup-YYYYMMDD.tar.gz.gpg
      Type the FULL filename. A wildcard expands alphabetically to the OLDEST
      backup, so you would restore stale secrets with no error at all.
-  3. Google Drive — this kit installs rclone (free CLI). You do NOT need Insync,
-     which is paid and is not installed unless you set GDRIVE_TOOL="insync":
-        rclone config create gdrive drive scope=drive
-        rclone copy gdrive:<folder> ~/<folder> -P
-  4. Open Bitwarden -> sign in -> restore passwords
-  5. Open Claude Desktop -> sign in -> re-add your MCP servers
-     (optional — 'claude --resume' restores conversations without it)
-  6. Log out/in once so fish + docker group take effect
-  7. Set your terminal font to "Hack Nerd Font" so prompt glyphs render
-  8. Put your API keys in ~/.config/fish/secrets.fish (NOT config.fish)
+  3. Open Bitwarden -> sign in -> restore passwords
+  4. Log out/in once so fish + docker group take effect
+  5. Set your terminal font to "Hack Nerd Font" so prompt glyphs render
+  6. Put your API keys in ~/.config/fish/secrets.fish (NOT config.fish)
+  7. Run: claude    <- sign in and you're back in business
 NEXT
