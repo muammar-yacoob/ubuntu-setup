@@ -80,6 +80,7 @@ FISH_PATH="$(command -v fish)"
 grep -qx "$FISH_PATH" /etc/shells || echo "$FISH_PATH" | sudo tee -a /etc/shells >/dev/null
 [ "${SHELL:-}" = "$FISH_PATH" ] || chsh -s "$FISH_PATH" || echo "chsh later: chsh -s $FISH_PATH"
 
+mkdir -p "$HOME/.local/bin" "$HOME/bin"
 log "oh-my-posh prompt (+ starship as a fallback)"
 have oh-my-posh || curl -s https://ohmyposh.dev/install.sh | bash -s -- -d "$HOME/.local/bin"
 have starship   || curl -sS https://starship.rs/install.sh | sh -s -- -y
