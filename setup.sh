@@ -82,8 +82,8 @@ grep -qx "$FISH_PATH" /etc/shells || echo "$FISH_PATH" | sudo tee -a /etc/shells
 
 mkdir -p "$HOME/.local/bin" "$HOME/bin"
 log "oh-my-posh prompt (+ starship as a fallback)"
-have oh-my-posh || curl -s https://ohmyposh.dev/install.sh | bash -s -- -d "$HOME/.local/bin"
-have starship   || curl -sS https://starship.rs/install.sh | sh -s -- -y
+have oh-my-posh || curl -s https://ohmyposh.dev/install.sh | bash -s -- -d "$HOME/.local/bin" || echo "⚠ oh-my-posh install failed — re-run later"
+have starship   || curl -sS https://starship.rs/install.sh | sh -s -- -y || echo "⚠ starship install failed — re-run later"
 
 log "zoxide (smarter cd) + pay-respects (command correction, type 'f')"
 have zoxide || sudo apt-get install -y zoxide || curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
@@ -95,7 +95,7 @@ log "Fisher + fish plugins"
 fish -c 'curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher install jorgebucaran/fisher jorgebucaran/nvm.fish patrickf1/fzf.fish jorgebucaran/autopair.fish jethrokuan/z' || true
 
 log "fnm (Node LTS) + Bun"
-have fnm || curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell
+have fnm || curl -fsSL https://fnm.vercel.app/install | bash -s -- --skip-shell || echo "⚠ fnm install failed — re-run later"
 export PATH="$HOME/.local/share/fnm:$PATH"
 if have fnm; then
   fnm install --lts || true
@@ -105,14 +105,14 @@ if have fnm; then
   NODE_BIN="$(dirname "$(fnm exec --using=lts-latest command -v node 2>/dev/null || true)" 2>/dev/null || true)"
   [ -n "$NODE_BIN" ] && [ -d "$NODE_BIN" ] && export PATH="$NODE_BIN:$PATH"
 fi
-have bun || curl -fsSL https://bun.sh/install | bash
+have bun || curl -fsSL https://bun.sh/install | bash || echo "⚠ bun install failed — re-run later"
 export PATH="$HOME/.bun/bin:$PATH"
 
 log "GitHub CLI"
 have gh || { curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg status=none; sudo chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg; echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null; sudo apt-get update -y; sudo apt-get install -y gh; }
 
 log "Docker Engine"
-have docker || { curl -fsSL https://get.docker.com | sh; sudo usermod -aG docker "$USER"; }
+have docker || { curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker "$USER"; } || echo "⚠ docker install failed — re-run later"
 
 log "VS Code"
 have code || { curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo dd of=/usr/share/keyrings/microsoft.gpg status=none; echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list >/dev/null; sudo apt-get update -y; sudo apt-get install -y code; }
