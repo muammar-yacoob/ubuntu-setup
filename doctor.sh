@@ -82,6 +82,40 @@ else
   printf "  ${YEL}!${OFF} vainfo not installed\n"
 fi
 
+sec "Claude agents + memory (the personas)"
+for d in agents skills hooks; do
+  n=$(find "$HOME/.claude/$d" -maxdepth 1 -mindepth 1 2>/dev/null | wc -l)
+  [ "$n" -gt 0 ] \
+    && printf "  ${GRN}✓${OFF} %-22s %s item(s)\n" ".claude/$d" "$n" \
+    || { printf "  ${RED}✗${OFF} %-22s MISSING — Drive restore didn't run\n" ".claude/$d"; MISSING=$((MISSING+1)); }
+done
+n=$(find "$HOME/.claude/projects" -name '*.md' -path '*/memory/*' 2>/dev/null | wc -l)
+[ "$n" -gt 100 ] \
+  && printf "  ${GRN}✓${OFF} %-22s %s memory file(s)\n" "memory" "$n" \
+  || { printf "  ${RED}✗${OFF} %-22s only %s files — expected 800+\n" "memory" "$n"; MISSING=$((MISSING+1)); }
+
+sec "Desktop (dock pins, theme, apps)"
+FAVS=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null || echo "")
+echo "$FAVS" | grep -q "Claude" \
+  && printf "  ${GRN}✓${OFF} dock pins applied\n" \
+  || { printf "  ${RED}✗${OFF} dock pins NOT applied — run: bash restore-desktop.sh, then log out/in\n"; MISSING=$((MISSING+1)); }
+[ "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)" = "'Yaru-prussiangreen-dark'" ] \
+  && printf "  ${GRN}✓${OFF} theme matches old machine\n" \
+  || { printf "  ${RED}✗${OFF} theme differs — run: bash restore-desktop.sh, then log out/in\n"; MISSING=$((MISSING+1)); }
+for app in google-chrome ptyxis; do
+  command -v "$app" >/dev/null 2>&1 \
+    && printf "  ${GRN}✓${OFF} %s\n" "$app" \
+    || { printf "  ${RED}✗${OFF} %-22s MISSING\n" "$app"; MISSING=$((MISSING+1)); }
+done
+for flat in com.anthropic.Claude com.discordapp.Discord com.bitwarden.desktop; do
+  flatpak info "$flat" >/dev/null 2>&1 \
+    && printf "  ${GRN}✓${OFF} %s\n" "$flat" \
+    || printf "  ${YEL}!${OFF} %-30s not installed (flatpak)\n" "$flat"
+done
+snap list mailspring >/dev/null 2>&1 \
+  && printf "  ${GRN}✓${OFF} mailspring\n" \
+  || printf "  ${YEL}!${OFF} mailspring not installed (snap)\n"
+
 printf "\n${CYN}════════════════════════════════════════${OFF}\n"
 if [ "$MISSING" = "0" ]; then
   printf "${GRN}  All green. You're set up.${OFF}\n"
