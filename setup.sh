@@ -42,14 +42,19 @@ log "Core dev packages"
 sudo apt-get install -y \
   build-essential git curl wget unzip zip ca-certificates gnupg lsb-release \
   software-properties-common apt-transport-https \
-  ripgrep fd-find fzf bat eza jq htop btop tree ncdu fastfetch \
+  ripgrep fd-find fzf bat eza jq htop btop tree ncdu \
   python3 python3-pip python3-venv fonts-firacode
+# fastfetch is not in 24.04's repos — PPA, with graceful skip
+have fastfetch || {
+  sudo add-apt-repository -y ppa:zhangsongcui3371/fastfetch 2>/dev/null && \
+  sudo apt-get update -qq && sudo apt-get install -y fastfetch || echo "⚠ fastfetch skipped (no PPA build)"
+}
 # ubuntu renames these binaries — add friendly symlinks
 have batcat && ! have bat && sudo ln -sf "$(command -v batcat)" /usr/local/bin/bat || true
 have fdfind && ! have fd && sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd || true
 
 log "Extra CLI tools (from your WSL)"
-sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl fastfetch ptyxis
+sudo apt-get install -y ffmpeg imagemagick adb cmake openjdk-17-jdk screen zsh sl ptyxis
 
 log "Radeon 780M video accel (hw encode/decode for ffmpeg) + Nerd Font"
 sudo apt-get install -y mesa-va-drivers mesa-vdpau-drivers vainfo || true
