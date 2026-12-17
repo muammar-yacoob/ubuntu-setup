@@ -102,7 +102,7 @@ echo "$FAVS" | grep -q "Claude" \
 [ "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)" = "'Yaru-prussiangreen-dark'" ] \
   && printf "  ${GRN}✓${OFF} theme matches old machine\n" \
   || { printf "  ${RED}✗${OFF} theme differs — run: bash restore-desktop.sh, then log out/in\n"; MISSING=$((MISSING+1)); }
-for app in google-chrome ptyxis; do
+for app in google-chrome ptyxis obs claude-desktop; do
   command -v "$app" >/dev/null 2>&1 \
     && printf "  ${GRN}✓${OFF} %s\n" "$app" \
     || { printf "  ${RED}✗${OFF} %-22s MISSING\n" "$app"; MISSING=$((MISSING+1)); }

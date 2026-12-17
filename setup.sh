@@ -150,6 +150,12 @@ have google-chrome || {
   sudo apt-get update -y && sudo apt-get install -y google-chrome-stable || true
 }
 
+log "OBS Studio (obsproject PPA)"
+have obs || {
+  sudo add-apt-repository -y ppa:obsproject/obs-studio
+  sudo apt-get install -y obs-studio || echo "⚠ obs-studio failed — install later from the PPA"
+}
+
 log "Secret-blocking pre-commit hook (global)"
 mkdir -p "$HOME/.githooks"
 [ -f "$SCRIPT_DIR/githooks/pre-commit" ] && {
